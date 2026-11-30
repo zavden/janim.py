@@ -163,17 +163,34 @@ class DotCloud(Mobject):
             )
         return super().set_stroke(color, width, opacity, recurse, **kwargs)
 
-    def set_color_by_gradient(self, *colors):
+    def set_color_by_gradient(self, *colors, direction=None):
         """One colour per point, along the array order, mixed as `color_gradient` mixes
-        (ManimGL's PMobject); every point keeps its own opacity."""
-        if len(self.rgba):
+        (ManimGL's PMobject); every point keeps its own opacity. With `direction`
+        (e.g. RIGHT) each point takes the colour where it lies across the cloud's
+        bounding box along it, as a mobject's `set_color_by_gradient(direction=)` does."""
+        if not len(self.rgba):
+            return self
+        if direction is None:
             self.rgba[:, :3] = color_gradient(colors, len(self.rgba))[:, :3]
+            return self
+        from .colorspace import _gradient_at
+
+        direction = np.asarray(direction, dtype=np.float64)
+        if direction.shape != (3,) or not np.all(np.isfinite(direction)) or not np.any(direction):
+            raise ValueError("a gradient direction needs three finite components, not all zero")
+        x, y, z = direction
+        direction = direction / np.sqrt(x * x + y * y + z * z)
+        points = self.points.astype(np.float64)
+        along = (points[:, 0] * direction[0] + points[:, 1] * direction[1]) + points[:, 2] * direction[2]
+        low, high = along.min(), along.max()
+        times = (along - low) / (high - low) if high > low else np.zeros(len(along))
+        self.rgba[:, :3] = _gradient_at(colors, times)[:, :3]
         return self
 
-    def set_fill_by_gradient(self, *colors):
-        return self.set_color_by_gradient(*colors)
+    def set_fill_by_gradient(self, *colors, direction=None):
+        return self.set_color_by_gradient(*colors, direction=direction)
 
-    def set_stroke_by_gradient(self, *colors):
+    def set_stroke_by_gradient(self, *colors, direction=None):
         raise TypeError(
             f"a {type(self).__name__} has no stroke: colour its dots with set_color_by_gradient",
         )

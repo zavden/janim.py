@@ -31,6 +31,7 @@ from janim import (
     FadeInFromPoint,
     GlowDots,
     Group,
+    RIGHT,
     ShowCreation,
     Square,
     Uncreate,
@@ -145,6 +146,25 @@ def test_gradients_run_along_the_points():
         pass
     else:
         raise AssertionError("a stroke gradient on a cloud must raise")
+
+
+def test_a_gradient_with_a_direction_goes_by_position():
+    """`direction=` (the mobjects' option, 2026-11-30) colours a cloud by where each point
+    lies, not by its index: three points given right-to-left still run RED → YELLOW from
+    left to right."""
+    cloud = DotCloud(np.array([(1.0, 0.0, 0.0), (0.0, 0.0, 0.0), (-1.0, 0.0, 0.0)]))
+    cloud.set_color_by_gradient(RED, YELLOW, direction=RIGHT)
+    ends = color_gradient([RED, YELLOW], 3)[:, :3]
+    assert np.allclose(cloud.rgba[0, :3], ends[2]), f"right point {cloud.rgba[0, :3].round(3).tolist()}"
+    assert np.allclose(cloud.rgba[2, :3], ends[0]), f"left point {cloud.rgba[2, :3].round(3).tolist()}"
+    by_fill = DotCloud(cloud.points.copy()).set_fill_by_gradient(RED, YELLOW, direction=RIGHT)
+    assert np.array_equal(by_fill.rgba, cloud.rgba)
+    try:
+        cloud.set_color_by_gradient(RED, YELLOW, direction=(0, 0, 0))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a zero direction must raise")
 
 
 def test_get_color_reads_the_first_point():
