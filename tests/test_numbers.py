@@ -1,11 +1,22 @@
-"""DecimalNumber.set_value rebuilds the digits as the constructor built them.
+"""DecimalNumber's rebuild and the counters' timing.
 
-Run it directly (`python tests/test_numbers.py`) or with pytest. No GPU.
+Run it directly (`python tests/test_numbers.py`) or with pytest. No GPU: the
+animations are driven as Scene.play drives them (begin, interpolate, finish).
 
 1. `set_value` rebuilds the digits as the constructor built them. It used to
    build `Text(digits, size, color)`: the font, `t2w`, `t2c` and the
    `joint_type`/`z_index` keywords were lost at the first new value. The
    oracle is a number built fresh with the same arguments at the new value.
+2. `ChangingDecimal`, `ChangeDecimalToValue` and `CountInFrom` honour their
+   `rate_func` (given to them or to `play`) and apply `time_span` once.
+   Measured on the ManimGL fork itself (2026-11-30, ~/Manim/learning/manimgl):
+   `ChangeDecimalToValue(DecimalNumber(0), 10)` at alphas 0.1, 0.25, 0.5,
+   0.75, 0.9 reads 1, 2.5, 5, 7.5, 9 WHATEVER the rate function (GL never
+   calls it), and with `time_span=(0.5, 1)` in 1 s it reads 0, 0, 0, 5, 8.
+   ManimCE 0.22 eases with the rate function (its default is smooth). Janim
+   keeps GL's linear default, so a counter that passes nothing is unchanged,
+   and honours a rate function when one is given. Before, the time span was
+   applied twice: 0, 0, 0, 0, 6.
 """
 import sys
 
@@ -145,6 +156,59 @@ def test_become_carries_the_glyph_arguments():
     number.set_value(4.25)
     fresh = _placed_like(DecimalNumber(4.25, font="Liberation Serif"), number)
     assert _same_points(number, fresh), "become must hand over the font set_value uses"
+
+
+# ---------------------------------------------------------------- counters
+
+
+def test_counters_are_linear_by_default_as_in_gl():
+    number = DecimalNumber(0)
+    assert _values(ChangeDecimalToValue(number, 10), number) == [1.0, 2.5, 5.0, 7.5, 9.0]
+    assert number.get_value() == 10.0
+
+
+def test_counters_follow_their_rate_func():
+    expected = [round(10 * smooth(alpha), 6) for alpha in ALPHAS]
+    number = DecimalNumber(0)
+    seen = _values(ChangeDecimalToValue(number, 10, rate_func=smooth), number)
+    assert seen == expected, f"ChangeDecimalToValue: {seen}"
+    number = DecimalNumber(10)
+    seen = _values(CountInFrom(number, 0, rate_func=smooth), number)
+    assert seen == expected, f"CountInFrom: {seen}"
+    number = DecimalNumber(0)
+    seen = _values(ChangingDecimal(number, lambda a: 10 * a, rate_func=smooth), number)
+    assert seen == expected, f"ChangingDecimal: {seen}"
+    number = DecimalNumber(0)
+    _values(ChangeDecimalToValue(number, 10, rate_func=there_and_back), number)
+    assert number.get_value() == 0.0, "there_and_back ends where it began"
+
+
+def test_play_hands_its_rate_func_to_a_counter():
+    number = DecimalNumber(0)
+    seen = _values(ChangeDecimalToValue(number, 10), number, play_rate_func=smooth)
+    assert seen == [round(10 * smooth(alpha), 6) for alpha in ALPHAS], f"play(rate_func=smooth): {seen}"
+    number = DecimalNumber(0)
+    assert _values(ChangeDecimalToValue(number, 10), number, play_rate_func=linear) == [1.0, 2.5, 5.0, 7.5, 9.0]
+
+
+def test_time_span_is_applied_once():
+    number = DecimalNumber(0)
+    seen = _values(ChangeDecimalToValue(number, 10, time_span=(0.5, 1.0)), number)
+    assert seen == [0.0, 0.0, 0.0, 5.0, 8.0], f"time_span=(0.5, 1): {seen} (GL: 0, 0, 0, 5, 8)"
+    number = DecimalNumber(0)
+    seen = _values(ChangeDecimalToValue(number, 10, time_span=(0.0, 0.5), rate_func=smooth), number)
+    expected = [round(10 * smooth(0.2), 6), round(10 * smooth(0.5), 6), 10.0, 10.0, 10.0]
+    assert seen == expected, f"time_span=(0, 0.5), smooth: {seen}"
+
+
+def test_a_counter_refuses_a_mobject_without_set_value():
+    from janim import Square
+
+    try:
+        ChangingDecimal(Square(), lambda a: 3 * a)
+    except TypeError:
+        return
+    raise AssertionError("a Square has no value to count")
 
 
 def main():

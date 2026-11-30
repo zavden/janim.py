@@ -239,7 +239,9 @@ thing to break when a label grows. Sizes are scene units; the nominal frame is
   stays; `edge_to_fix=ORIGIN` re-centres; the digits are rebuilt with the
   `font`, `t2w`, `t2c` and style keywords the number was made with, and keep
   the first glyph's current style), `Integer(n)`,
-  `ChangeDecimalToValue(d, y)`, `ChangingDecimal(d, f)`, `CountInFrom(d, 0)`.
+  `ChangeDecimalToValue(d, y)`, `ChangingDecimal(d, f)`, `CountInFrom(d, 0)`
+  (linear, as GL's always are, unless given a `rate_func`, also through
+  `play`; `time_span` works).
   Text layouts: `Paragraph(*lines, alignment=LEFT)`, `BulletedList(*items)`.
 - `Code(code_string=… | code_file=…, language="python", formatter_style="vim",
   tab_width=4, add_line_numbers=True, line_numbers_from=1,
