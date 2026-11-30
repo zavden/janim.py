@@ -9,12 +9,29 @@ import numpy as np
 
 from janim.constants import GREY_C, YELLOW
 from .algebra import apply_matrix_rows, rotation_matrix
-from .colorspace import color_to_rgba
+from .colorspace import color_gradient, color_to_rgba, rgb_to_hex
 from .mobject import Group, Mobject, VMobject
 from .transforms import point3
 
 DEFAULT_TRUE_DOT_RADIUS = 0.05
 DEFAULT_GLOW_DOT_RADIUS = 0.2
+
+
+def _cloud_points(points):
+    """An (n, 3) float32 array. One point may come bare, as (x, y, z); anything else that is
+    not (n, 3) is refused, as `VMobject.set_points` and ManimGL refuse it: an (n, 2) array
+    used to be reshaped into 2n / 3 points that were never there."""
+    points = np.asarray(points, dtype=np.float32)
+    if points.size == 0:
+        return points.reshape(0, 3)
+    if points.shape == (3,):
+        return points.reshape(1, 3)
+    if points.ndim != 2 or points.shape[1] != 3:
+        raise ValueError(
+            f"a DotCloud's points must have shape (n, 3), got {points.shape}; "
+            "give 2-D points a z first: np.column_stack((xy, np.zeros(len(xy))))",
+        )
+    return points
 
 
 class DotCloud(Mobject):
@@ -34,8 +51,11 @@ class DotCloud(Mobject):
         **kwargs,
     ):
         super().__init__(**kwargs)
-        points = np.asarray(points, dtype=np.float32).reshape(-1, 3)
+        points = _cloud_points(points)
         self.points = points.copy()
+        # The style of points the cloud does not have yet (an empty cloud filled later).
+        self.default_fill_rgba = color_to_rgba(color, opacity)
+        self.default_radius = np.float32(radius)
         self.radii = np.full(len(points), np.float32(radius), dtype=np.float32)
         self.rgba = np.tile(color_to_rgba(color, opacity), (len(points), 1))
         self.glow_factor = float(glow_factor)
@@ -49,7 +69,7 @@ class DotCloud(Mobject):
     # ── points ───────────────────────────────────────────────────────────
     def set_points(self, points):
         """New points; radii and colours are refitted (kept, trimmed or the last repeated)."""
-        points = np.asarray(points, dtype=np.float32).reshape(-1, 3)
+        points = _cloud_points(points)
         n = len(points)
 
         def refit(values, fallback):
@@ -59,14 +79,15 @@ class DotCloud(Mobject):
                 return values[:n].copy()
             return np.concatenate((values, np.repeat(values[-1:], n - len(values), axis=0)))
 
-        self.radii = refit(self.radii, np.float32(DEFAULT_TRUE_DOT_RADIUS)).reshape(n)
-        self.rgba = refit(self.rgba, color_to_rgba(GREY_C, 1.0)).reshape(n, 4)
+        self.radii = refit(self.radii, self.default_radius).reshape(n)
+        self.rgba = refit(self.rgba, self.default_fill_rgba).reshape(n, 4)
         self.points = points.copy()
         return self.note_changed_data()
 
     # ── radii and glow ───────────────────────────────────────────────────
     def set_radius(self, radius):
         self.radii.fill(np.float32(radius))
+        self.default_radius = np.float32(radius)
         return self
 
     def set_radii(self, radii):
@@ -96,9 +117,13 @@ class DotCloud(Mobject):
     # ── colour ───────────────────────────────────────────────────────────
     def set_color(self, color=None, opacity=None, recurse=True):
         if color is not None:
-            self.rgba[:, :3] = color_to_rgba(color, 1.0)[:3]
+            rgb = color_to_rgba(color, 1.0)[:3]
+            self.rgba[:, :3] = rgb
+            self.default_fill_rgba[:3] = rgb
         if opacity is not None:
             self.rgba[:, 3] = np.float32(opacity)
+            if np.ndim(opacity) == 0:                 # one per point is not a style for points to come
+                self.default_fill_rgba[3] = np.float32(opacity)
         return self
 
     def set_opacity(self, opacity, recurse=True):
@@ -119,6 +144,49 @@ class DotCloud(Mobject):
         if opacity is not None:
             self.rgba[:, 3] = np.float32(opacity)
         return self
+
+    def set_fill(self, color=None, opacity=None, recurse=True):
+        """A dot is a filled disc: its fill IS its colour, so this is `set_color` (children,
+        if the cloud has any, take it as from any mobject)."""
+        self.set_color(color, opacity)
+        return super().set_fill(color, opacity, recurse)
+
+    def set_stroke(self, color=None, width=None, opacity=None, recurse=True, **kwargs):
+        """A cloud has no outline. A call that draws none (an opacity alone, a width of 0)
+        is accepted and changes nothing here: the fades send `set_stroke(opacity=0)` to
+        whatever they fade. A call that asks for a visible outline raises."""
+        widths = None if width is None else np.asarray(width, dtype=np.float32)
+        if (widths is not None and np.any(widths > 0)) or (color is not None and widths is None):
+            raise TypeError(
+                f"a {type(self).__name__} has no stroke: its dots are filled discs; "
+                "colour them with set_color or set_fill and size them with set_radius",
+            )
+        return super().set_stroke(color, width, opacity, recurse, **kwargs)
+
+    def set_color_by_gradient(self, *colors):
+        """One colour per point, along the array order, mixed as `color_gradient` mixes
+        (ManimGL's PMobject); every point keeps its own opacity."""
+        if len(self.rgba):
+            self.rgba[:, :3] = color_gradient(colors, len(self.rgba))[:, :3]
+        return self
+
+    def set_fill_by_gradient(self, *colors):
+        return self.set_color_by_gradient(*colors)
+
+    def set_stroke_by_gradient(self, *colors):
+        raise TypeError(
+            f"a {type(self).__name__} has no stroke: colour its dots with set_color_by_gradient",
+        )
+
+    def get_color(self):
+        """The first point's colour, as ManimGL's (an empty cloud: the colour it was given)."""
+        return rgb_to_hex(self.rgba[0] if len(self.rgba) else self.default_fill_rgba)
+
+    def get_fill_color(self):
+        return self.get_color()
+
+    def get_fill_opacity(self):
+        return float(self.rgba[0, 3] if len(self.rgba) else self.default_fill_rgba[3])
 
     def make_3d(self, reflectiveness=0.5, gloss=0.1, shadow=0.2):
         """ManimGL's fake spheres: shading plus the z-buffer."""
@@ -178,6 +246,26 @@ class DotCloud(Mobject):
         return self.note_changed_data()
 
     # ── interpolation ────────────────────────────────────────────────────
+    def pointwise_become_partial(self, cloud, a, b):
+        """Show only the points of `cloud` from index int(a·n) up to int(b·n), as ManimGL's
+        PMobject reveals a cloud (`ShowCreation`, `Uncreate`). Unlike GL the count does not
+        change: the other points stay, at opacity 0, so an updater that writes the arrays in
+        place keeps working during the reveal and a later Transform still pairs point k with
+        point k. (In a depth-tested cloud a hidden dot still writes depth, as the transparent
+        rim of a glowing one does.)"""
+        n = len(cloud.points)
+        lower = int(min(max(float(a), 0.0), 1.0) * n)
+        upper = int(min(max(float(b), 0.0), 1.0) * n)
+        for name in ("points", "radii", "rgba"):
+            source, current = getattr(cloud, name), getattr(self, name)
+            if current.shape == source.shape:
+                current[:] = source
+            else:
+                setattr(self, name, source.copy())
+        self.rgba[:lower, 3] = 0
+        self.rgba[upper:, 3] = 0
+        return self.note_changed_data()
+
     def align_data(self, other, **kwargs):
         if not isinstance(other, DotCloud) or len(other.points) != len(self.points):
             raise ValueError(

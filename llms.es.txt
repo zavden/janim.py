@@ -461,6 +461,16 @@ both = Group(badge, photo)
   draw call however many points; `GlowDots(points, radius=0.2,
   glow_factor=2.0)`, `GlowDot`, `TrueDot`, `PGroup`; `set_colors(colors,
   opacity=…)`, `set_radius`, `set_radii`, `make_3d()` (lit spheres).
+  A dot's fill IS its colour: on a cloud, `set_fill`, `set_color_by_gradient`
+  and `set_fill_by_gradient` (along the array order) paint the dots and
+  `get_color()` is the first point's (on a GROUP, `set_color`/`set_opacity`
+  reach its clouds; `set_fill` and the gradients, its vector members only); a
+  cloud has no outline, so a `set_stroke` that asks for one (a width > 0 or a
+  colour) raises.
+  `ShowCreation`/`Uncreate` reveal a cloud by index, as GL does, keeping its
+  count (the hidden points sit at opacity 0). Points are (n, 3): an (n, 2)
+  array raises (`np.column_stack((xy, np.zeros(len(xy))))`). An empty cloud
+  keeps the colour and radius it was given for the points it gets later.
   Sparse clouds want `glow_factor`; dense overlapping dots saturate — put
   them on a `Bloom` layer instead.
 - Fields: `VectorField(func, axes, density=2.0, magnitude_range=…)` (the whole

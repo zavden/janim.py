@@ -58,6 +58,7 @@ class ShowCreation(Animation):
     so it slows down along a short curve (a rounded corner) and speeds up along a long one.
     `by_length=True` moves it at a steady speed along the path's arc length instead (per
     path: across the members of a group, `lag_ratio` still decides who starts when).
+    A point cloud appears point by point in array order (GL's), keeping its count.
     `Create` is the same class; `Uncreate` takes `by_length` too.
     """
 
@@ -77,6 +78,8 @@ class ShowCreation(Animation):
                 if table is None:
                     table = self._arc_tables[id(starting_submobject)] = arc_length_table(starting_submobject.points)
                 alpha = proportion_at_length(table, alpha)
+            submobject.pointwise_become_partial(starting_submobject, 0, alpha)
+        elif getattr(submobject, "render_kind", None) == "dots":
             submobject.pointwise_become_partial(starting_submobject, 0, alpha)
 
     def finish(self):
