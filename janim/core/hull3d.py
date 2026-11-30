@@ -11,6 +11,12 @@ def _dots(vectors, normals):
     return (vectors[..., 0] * normals[..., 0] + vectors[..., 1] * normals[..., 1]) + vectors[..., 2] * normals[..., 2]
 
 
+def _norm(vector):
+    """The length of ONE vector, sqrt((x·x + y·y) + z·z), as Janim.jl's `_hull_norm`.
+    `np.linalg.norm` of a 1-D array is `x.dot(x)`, which goes to BLAS like `@` does."""
+    return np.sqrt(_dots(vector, vector))
+
+
 def convex_hull_triangles(points, tolerance=1e-5):
     """The triangles of the convex hull of `points`, as index triples.
 
@@ -29,14 +35,14 @@ def convex_hull_triangles(points, tolerance=1e-5):
 
     first = 0
     second = int(np.argmax(np.linalg.norm(pts - pts[first], axis=1)))
-    if np.linalg.norm(pts[second] - pts[first]) <= tolerance:
+    if _norm(pts[second] - pts[first]) <= tolerance:
         raise ValueError("the points coincide")
     direction = pts[second] - pts[first]
     third = int(np.argmax(np.linalg.norm(np.cross(pts - pts[first], direction), axis=1)))
-    if np.linalg.norm(np.cross(pts[third] - pts[first], direction)) / np.linalg.norm(direction) <= tolerance:
+    if _norm(np.cross(pts[third] - pts[first], direction)) / _norm(direction) <= tolerance:
         raise ValueError("the points are collinear; use Line for a segment")
     normal = np.cross(pts[second] - pts[first], pts[third] - pts[first])
-    heights = _dots(pts - pts[first], normal) / np.linalg.norm(normal)
+    heights = _dots(pts - pts[first], normal) / _norm(normal)
     fourth = int(np.argmax(np.abs(heights)))
     if abs(heights[fourth]) <= tolerance:
         raise ValueError("the points are coplanar; use ConvexHull for a flat hull")
