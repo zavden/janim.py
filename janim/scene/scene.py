@@ -14,7 +14,7 @@ import numpy as np
 
 from janim.animation.animation import check_duration, prepare_animation
 from janim.animation.camera import CameraFrame
-from janim.animation.composition import AnimationGroup, leaf_animations
+from janim.animation.composition import AnimationGroup, bind_stage, leaf_animations
 from janim.core.camera import Camera
 from janim.core.mobject import Mobject, VMobject
 from janim.png import dimensions, save_png
@@ -434,6 +434,7 @@ class Scene:
         self._active_play = True
         try:
             self._add_animated(animation)
+            bind_stage(animation, self)
             animation.begin()
             if self.skipping:
                 animation.finish()

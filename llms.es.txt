@@ -290,9 +290,12 @@ readout = DecimalNumber(3.14159, num_decimal_places=3, size=0.6)
   `MoveAlongPath(m, path)`, `ClockPassesTime(clock, hours_passed=12)`.
 - Time: `AnimationGroup(*a, lag_ratio=0, run_time=-1)` (−1 = until the last
   one ends), `LaggedStart(*a, lag_ratio=0.05)`, `LaggedStartMap(FadeIn,
-  group, run_time=2.0)`, `Succession(*a)` — its own type because it BEGINS
-  each animation when its turn comes (a group begins them all at the start,
-  which is where they take their snapshots) — and `Wait(t)`.
+  group, run_time=2.0)`, `Succession(*a)` — its own type
+  because it BEGINS each animation when its turn comes (a group begins them
+  all at the start, which is where they take their snapshots), and a mobject
+  that a later animation brings enters the stage at its turn; the turns are
+  EQUAL slices of its run_time, whatever each animation's run_time, as in
+  GL — and `Wait(t)`.
 - Rate functions belong to the ANIMATION: `linear`, `smooth` (ManimGL's
   quintic, not CE's sigmoid), `rush_into`, `rush_from`, `slow_into`,
   `double_smooth`, `there_and_back`, `there_and_back_with_pause`,

@@ -72,9 +72,19 @@ class LaggedStartMap(LaggedStart):
 
 
 class Succession(AnimationGroup):
+    """Lag 1, begun lazily, in equal slices of its clock (as ManimGL).
+
+    Each animation begins when its turn comes, which is where it snapshots,
+    and a mobject it brings that the scene does not hold yet appears then
+    too: `play` adds only the first animation's mobjects, and the scene it
+    binds (`stage`) adds the rest turn by turn. A turn shorter than a frame,
+    or a whole Succession skipped by `render_from`, still begins and
+    finishes every animation, in order.
+    """
     def __init__(self, *animations, **kwargs):
         super().__init__(*animations, **{"lag_ratio": 1.0, **kwargs})
         self.active = None
+        self.stage = None
 
     def begin(self):
         if not self.animations:
@@ -83,23 +93,52 @@ class Succession(AnimationGroup):
         self.animations[0].begin()
         return self
 
-    def interpolate(self, alpha):
-        index, sub_alpha = integer_interpolate(0, len(self.animations), alpha)
-        if index != self.active:
+    def _turn_to(self, index):
+        if index < self.active:
+            # Driven backwards (a cycling updater): begin that one again.
             self.animations[self.active].finish()
             self.animations[index].begin()
             self.active = index
+            return
+        while self.active < index:
+            self.animations[self.active].finish()
+            self.active += 1
+            if self.stage is not None:
+                self.stage._add_animated(self.animations[self.active])
+            self.animations[self.active].begin()
+
+    def interpolate(self, alpha):
+        index, sub_alpha = integer_interpolate(0, len(self.animations), alpha)
+        self._turn_to(index)
         self.animations[index].interpolate(sub_alpha)
         return self
 
     def finish(self):
         if self.active is None:
             raise RuntimeError("Succession.finish requires begin first")
+        self._turn_to(len(self.animations) - 1)
         self.animations[self.active].finish()
         return self
 
+    def clean_up_from_scene(self, stage):
+        self.stage = None
+        return super().clean_up_from_scene(stage)
+
 
 def leaf_animations(animation):
+    """The animations whose mobjects `play` adds when it begins: of a
+    Succession only the first, the others bring theirs at their turn."""
     if not isinstance(animation, AnimationGroup):
         return [animation]
-    return [leaf for child in animation.animations for leaf in leaf_animations(child)]
+    children = animation.animations[:1] if isinstance(animation, Succession) else animation.animations
+    return [leaf for child in children for leaf in leaf_animations(child)]
+
+
+def bind_stage(animation, stage):
+    """Hand every Succession in the tree the scene that adds its later mobjects."""
+    if isinstance(animation, Succession):
+        animation.stage = stage
+    if isinstance(animation, AnimationGroup):
+        for child in animation.animations:
+            bind_stage(child, stage)
+    return animation
