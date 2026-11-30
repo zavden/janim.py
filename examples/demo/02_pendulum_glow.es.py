@@ -209,8 +209,8 @@ class PendulumGlow(Scene):
         )
         self.wait(10.0)
 
-        # congelar ANTES del fundido: si el updater sigue, re-estampa el estilo
-        # cada frame y el fundido no se ve
+        # congelar ANTES del fundido, o el péndulo sigue oscilando mientras se
+        # funde (el updater reescribe puntos, y eso conserva su estilo fundido)
         running[0] = False
         self.play(
             AnimationGroup(

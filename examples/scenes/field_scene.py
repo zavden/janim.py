@@ -249,8 +249,8 @@ class FieldAndChaos(Scene):
 
         blur_clock.add_updater(breathe)
         self.add(blur_clock)
-        pendulum_on[0] = False               # freeze: otherwise the updater re-stamps
-        spot.move_to((99, 99, 0))            # the default style and the fade is lost
+        pendulum_on[0] = False               # freeze first, or the pendulum keeps
+        spot.move_to((99, 99, 0))            # swinging while it fades; park the spot
         self.play(
             AnimationGroup(FadeOut(rod), FadeOut(bob1), FadeOut(bob2), FadeOut(trail), appear(lines, 0.0)),
             run_time=2.2,

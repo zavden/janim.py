@@ -181,8 +181,8 @@ class PendulumSmoothMasked(Scene):
         self.wait(12.0)
 
         # ── act 3 · the blur takes it (17 – 21 s) ────────────────────────────
-        # Freeze the simulation BEFORE fading: an updater that keeps writing
-        # points would re-stamp the factory style and the fade would show nothing.
+        # Freeze the simulation BEFORE fading, or the pendulum keeps swinging
+        # while it fades (rewriting the rod's points keeps their faded style).
         def rise(m, a):
             dream.sigma = 0.001 + 0.20 * a
 

@@ -209,8 +209,8 @@ class PendulumGlow(Scene):
         )
         self.wait(10.0)
 
-        # freeze BEFORE fading: if the updater continues, it reapplies the style
-        # every frame and the fade is invisible
+        # freeze BEFORE fading, or the pendulum keeps swinging while it fades
+        # (the updater rewrites points, which keeps their faded style)
         running[0] = False
         self.play(
             AnimationGroup(
