@@ -41,7 +41,8 @@ el contenido. `crop(*mobjects, inside=shape)` y `crop(*mobjects, minus=shape)`
 construyen esos recortes. La máscara se dibuja en el espacio del padre,
 después de colocar la ventana. Su feather se mide también en ese espacio.
 Un `matte="alpha"`, `"luma"`, `"alpha_inv"` o `"luma_inv"` consume la capa
-siguiente: usa su contenido y cámara, omitiendo sus efectos y máscara.
+siguiente: su imagen entera (contenido o precomp, cámara, efectos, ventana y
+máscara) es la cobertura; su opacidad y su blend no se usan.
 
 `Layer(*world, camera=view, window=rectangle)` crea una vista del mundo en
 una ventana. `view` es un `CameraFrame`; el rectángulo se proyecta con la

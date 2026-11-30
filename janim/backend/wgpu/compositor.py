@@ -419,19 +419,21 @@ class GPUCompositor:
                 continue
             current = self._layer(layer, camera, flip_y, depth)
             if layer.matte is not None:
+                # The matte is the next layer's whole picture (content or precomp, effects,
+                # window, mask). Making it may use any surface but this level's accumulators,
+                # so the layer waits for it in the free one.
                 matte = composition.layers[index + 1]
-                if current == 2:
-                    current = self._quad("copy", self._scratch(2), 2)
-                with self._keep(current):
-                    masked = self._content_layer(matte.content, resolved_camera(matte, camera), flip_y)
-                    with self._keep(masked):
-                        current = self._quad(
-                            "mask",
-                            self._scratch(current),
-                            current,
-                            masked,
-                            quad_params(i0=(layer.matte in ("luma", "luma_inv"), layer.matte in ("alpha_inv", "luma_inv"), 0)),
-                        )
+                waiting = pair[1] if accumulator == pair[0] else pair[0]
+                self._quad("copy", waiting, current)
+                masked = self._layer(matte, camera, flip_y, depth)
+                with self._keep(masked):
+                    current = self._quad(
+                        "mask",
+                        self._scratch(masked),
+                        waiting,
+                        masked,
+                        quad_params(i0=(layer.matte in ("luma", "luma_inv"), layer.matte in ("alpha_inv", "luma_inv"), 0)),
+                    )
                 index += 1
             other = pair[1] if accumulator == pair[0] else pair[0]
             self._quad(

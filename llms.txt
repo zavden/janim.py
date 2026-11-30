@@ -556,7 +556,9 @@ premultiplied light.
   `"multiply"`, `"screen"`, `"overlay"`. `Layer(composition)` is a PRECOMP
   (blur the result of a blend); `Layer(effects=[…])` with no content is an
   ADJUSTMENT layer that grades everything below it; `matte="alpha"`,
-  `"luma"`, `"alpha_inv"` or `"luma_inv"` consumes the NEXT layer as coverage.
+  `"luma"`, `"alpha_inv"` or `"luma_inv"` consumes the NEXT layer as coverage:
+  its whole picture (content or precomp, effects, window, mask), not its
+  opacity or blend.
 - `Mask(*mobjects, invert=False, feather=0.0, hard=False, luma=False)`:
   coverage per pixel, and the masking mobjects are never drawn (they still
   update, so a mask can follow something). `crop(*mobjects, inside=shape)`

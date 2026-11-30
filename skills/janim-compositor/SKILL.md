@@ -56,7 +56,8 @@ matte=None, camera=None, window=None)`
   `matte=`, `camera=`, `window=` on it are `ValueError`s
   ("an adjustment layer cannot carry mask=…").
 - `matte="alpha" | "luma" | "alpha_inv" | "luma_inv"` consumes the NEXT layer
-  as coverage (its content and camera, skipping its effects and mask).
+  as coverage: its whole picture (content or precomp, camera, effects, window,
+  mask), not its opacity or blend.
 - Order of work per frame: scene roots update, then layer contents and masks,
   then cameras and windows not already updated. A shared mobject updates once.
 

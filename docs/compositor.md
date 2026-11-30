@@ -41,7 +41,8 @@ the content. `crop(*mobjects, inside=shape)` and `crop(*mobjects, minus=shape)`
 build those cutouts. The mask is drawn in the parent's space, after placing
 the window. Its feather is also measured in that space.
 A `matte="alpha"`, `"luma"`, `"alpha_inv"` or `"luma_inv"` consumes the
-next layer: it uses its content and camera, skipping its effects and mask.
+next layer: its whole picture (content or precomp, camera, effects, window
+and mask) is the coverage; its opacity and blend are not used.
 
 `Layer(*world, camera=view, window=rectangle)` creates a view of the world
 in a window. `view` is a `CameraFrame`; the rectangle is projected with the
