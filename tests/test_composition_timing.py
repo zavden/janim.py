@@ -1,5 +1,5 @@
-"""Composed animations in time: a Succession's turns, each begun (and its
-mobject brought on stage) when it comes.
+"""Composed animations in time: Succession's turns, a group's time_span and
+a lag_ratio handed to play.
 
 Run it directly (`python tests/test_composition_timing.py`) or with pytest.
 No frame is drawn: the scenes here draw only frame 10**9, so `play` runs its
@@ -119,6 +119,128 @@ def test_succession_runs_every_turn_even_shorter_than_a_frame():
     scene.play(Succession(*(ApplyMethod(dot.shift, RIGHT) for dot in dots), FadeIn(late)), run_time=4)
     assert [_x(dot) for dot in dots] == [1.0] * 3, [_x(dot) for dot in dots]
     assert _on_stage(scene, late) and float(late.stroke_rgba[:, 3].max()) == 1.0
+
+
+# ── a group's time_span (E5) ──────────────────────────────────────────────────
+
+
+def test_animation_group_honours_its_time_span():
+    """ManimGL (fork of 1.7.2, HEAD b73d53f) measured on itself (2026-11-30):
+    AnimationGroup(dot.animate.shift(2 RIGHT) linear, time_span=(0.5, 1)) at
+    alpha (k + 0.5) / 10 puts the dot at -1 x5, -0.8, -0.4, 0, 0.4, 0.8. Janim
+    moved it during the whole second."""
+    scene = _quiet_scene()
+    dot = Dot(LEFT)
+    xs = []
+    scene.frame_hook = lambda s: xs.append(round(float(dot.get_center()[0]), 3))
+    group = AnimationGroup(dot.animate(rate_func=linear).shift(2 * RIGHT), time_span=(0.5, 1.0))
+    assert group.get_run_time() == 1.0
+    scene.play(group, run_time=1)
+    assert np.allclose(xs, [-1, -1, -1, -1, -1, -0.8, -0.4, 0.0, 0.4, 0.8], atol=1e-3), xs
+    assert np.allclose(dot.get_center(), RIGHT, atol=1e-6)
+
+
+def test_time_span_of_a_succession_a_nested_group_and_a_lagged_map():
+    """A Succession and a group inside another group take their span too; a
+    LaggedStartMap's span is the group's, not every member's (ManimGL's)."""
+    scene = _quiet_scene()
+    first, second = Dot(LEFT), Dot(LEFT + UP)
+    rows = []
+    scene.frame_hook = lambda s: rows.append((_x(first), _x(second)))
+    scene.play(
+        Succession(
+            first.animate(rate_func=linear).shift(RIGHT),
+            second.animate(rate_func=linear).shift(RIGHT),
+            time_span=(1.0, 2.0),
+        ),
+    )
+    assert len(rows) == 20 and all(row == (-1.0, -1.0) for row in rows[:10]), rows[:11]
+    assert rows[10][0] > -1.0 and rows[14][1] == -1.0 and rows[16][1] > -1.0, rows
+    scene = _quiet_scene()
+    inner = Dot(LEFT)
+    outer = AnimationGroup(
+        AnimationGroup(inner.animate(rate_func=linear).shift(2 * RIGHT), time_span=(1.0, 2.0)),
+        Wait(2.0),
+    )
+    xs = []
+    scene.frame_hook = lambda s: xs.append(_x(inner))
+    scene.play(outer)
+    assert xs[:10] == [-1.0] * 10 and xs[10] > -1.0, xs
+    scene = _quiet_scene()
+    dots = VGroup(*(Dot(UP * k) for k in range(3)))
+    opacity = []
+    scene.frame_hook = lambda s: opacity.append(float(dots[0].fill_rgba[:, 3].max()))
+    mapped = LaggedStartMap(FadeIn, dots, time_span=(1.0, 2.0))
+    assert all(anim.time_span is None for anim in mapped.animations) and mapped.time_span == (1.0, 2.0)
+    scene.play(mapped)
+    assert opacity[:10] == [0.0] * 10 and opacity[11] > 0, opacity
+
+
+def test_a_group_without_time_span_keeps_its_clock():
+    """Control: no time_span, the same arithmetic as before (alpha times the
+    longest end), so every existing group plays bit for bit as it did."""
+    dot = Dot(LEFT)
+    group = LaggedStart(dot.animate(rate_func=linear).shift(2 * RIGHT), Wait(0.5), lag_ratio=0.5)
+    group.begin()
+    for alpha in (0.1, 0.37, 0.8):
+        group.interpolate(alpha)
+        assert _x(dot) == round(-1.0 + 2.0 * min(1.0, alpha * group.max_end_time), 6)
+    group.finish()
+
+
+def test_a_group_rate_func_is_not_applied_as_in_gl():
+    """Control of a kept behaviour: ManimGL (fork of 1.7.2, measured
+    2026-11-30) leaves the dot at 0.5 of the way at alpha 0.5 with
+    AnimationGroup(..., rate_func=there_and_back); CE 0.22 applies it (1.0).
+    Janim keeps GL's: each child's own rate_func shapes it."""
+    dot = Dot()
+    group = AnimationGroup(dot.animate(rate_func=linear).shift(RIGHT), rate_func=there_and_back)
+    group.begin()
+    group.interpolate(0.5)
+    assert _x(dot) == 0.5
+    group.finish()
+
+
+# ── lag_ratio written by play (E34) ───────────────────────────────────────────
+
+
+def _lagged_rows(lag_in_play, **group_kwargs):
+    scene = _quiet_scene()
+    a, b = Dot(LEFT + UP), Dot(LEFT + DOWN)
+    rows = []
+    scene.frame_hook = lambda s: rows.append((_x(a), _x(b)))
+    pair = (a.animate(rate_func=linear).shift(2 * RIGHT), b.animate(rate_func=linear).shift(2 * RIGHT))
+    if lag_in_play is None:
+        scene.play(LaggedStart(*pair, **group_kwargs))
+    else:
+        scene.play(LaggedStart(*pair, **{"lag_ratio": 0.0, **group_kwargs}), lag_ratio=lag_in_play)
+    return rows
+
+
+def test_play_lag_ratio_rebuilds_the_group_timings():
+    """play(LaggedStart(a, b, lag_ratio=0), lag_ratio=1) plays as
+    LaggedStart(a, b, lag_ratio=1): 2 s, b waits for a. It used to write the
+    attribute and play 1 s with both together (ManimGL 1.7.2 and CE 0.22 do
+    that too, measured 2026-11-30)."""
+    rows = _lagged_rows(1.0)
+    assert rows == _lagged_rows(None, lag_ratio=1.0)
+    assert len(rows) == 20 and all(row[1] == -1.0 for row in rows[:10]) and rows[10][1] > -1.0
+    # An explicit run_time on the group stays; the new timings fit in it.
+    rows = _lagged_rows(1.0, run_time=1.0)
+    assert rows == _lagged_rows(None, lag_ratio=1.0, run_time=1.0) and len(rows) == 10
+    # play's run_time wins over the group's natural length.
+    scene = _quiet_scene()
+    group = LaggedStart(Wait(1), Wait(1), lag_ratio=0.0)
+    scene.play(group, lag_ratio=1.0, run_time=3)
+    assert scene.frames == 30 and group.max_end_time == 2.0
+
+
+def test_play_lag_ratio_equal_to_the_group_changes_nothing():
+    """Control: the same lag_ratio does not rebuild anything."""
+    group = LaggedStart(Wait(1), Wait(1), lag_ratio=0.25)
+    timings = list(group.anims_with_timings)
+    group.update_rate_info(lag_ratio=0.25)
+    assert group.anims_with_timings == timings and group.run_time == 1.25
 
 
 def main():
