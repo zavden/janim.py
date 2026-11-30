@@ -130,6 +130,9 @@ class Succession(AnimationGroup):
             if self.stage is not None:
                 self.stage._add_animated(self.animations[self.active])
             self.animations[self.active].begin()
+            if self.stage is not None:
+                # what the turn builds for itself (an outline, a copy) joins a layer now, not before
+                self.stage._show_companions(self.animations[self.active])
 
     def interpolate(self, alpha):
         index, sub_alpha = integer_interpolate(0, len(self.animations), self.time_spanned_alpha(alpha))

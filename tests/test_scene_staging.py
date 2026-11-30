@@ -58,6 +58,7 @@ from janim import (
     ShowPassingFlashAround,
     ShowPassingFlashWithThinningStrokeWidth,
     Square,
+    Succession,
     Text,
     TransformFromCopy,
     TransformMatchingShapes,
@@ -264,6 +265,32 @@ def test_a_target_a_layer_holds_already_is_not_drawn_twice():
     scene.play(TransformFromCopy(source, target), run_time=0.4)
     assert max(seen) == 2, "the copy is drawn while it moves"
     assert first.content == [source] and second.content == [target], (first.content, second.content)
+
+
+def test_a_later_turn_of_a_succession_shows_its_own_at_its_turn():
+    """With a composition, what a LATER turn of a Succession builds for itself joins the layer
+    when that turn begins, as the turn's other mobjects reach the stage then: placed when the
+    play began, FlashAround's whole outline and TransformFromCopy's copy were drawn through the
+    first turn (frames 1-10 here), and FlashAround's outline also in a scene that files its
+    additions in layers (the series' LessonScene)."""
+    for scene_class in (Scene, FilingScene):
+        for name, make in (
+            ("FlashAround", lambda source: FlashAround(source)),
+            ("TransformFromCopy", lambda source: TransformFromCopy(source, Circle().shift(DOWN * 2))),
+        ):
+            scene = _scene(scene_class)
+            source = Square(fill_opacity=1)
+            layer = Layer(source)
+            scene.use_composition(Composition(layer, Layer(Circle().shift(RIGHT * 3))))
+            second = make(source)
+            own = family_lookup([second.mobject])
+            seen = []
+            scene.frame_hook = lambda s: seen.append(
+                any(mob in own for members in s.composition.content_lists() for mob in members),
+            )
+            scene.play(Succession(FadeIn(Square().shift(UP * 2)), second), run_time=2.0)
+            assert not any(seen[:10]), f"{scene_class.__name__} {name}: drawn in the first turn {seen[:10]}"
+            assert all(seen[10:19]), f"{scene_class.__name__} {name}: not drawn in its own turn {seen[10:]}"
 
 
 def test_what_the_scene_adds_still_needs_a_layer():

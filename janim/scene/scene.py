@@ -14,7 +14,7 @@ import numpy as np
 
 from janim.animation.animation import check_duration, prepare_animation
 from janim.animation.camera import CameraFrame
-from janim.animation.composition import AnimationGroup, bind_stage, leaf_animations
+from janim.animation.composition import AnimationGroup, Succession, bind_stage, leaf_animations
 from janim.core.camera import Camera
 from janim.core.mobject import Mobject, VMobject
 from janim.png import dimensions, save_png
@@ -87,7 +87,9 @@ def companions(animation):
 
     Such an animation names in `drawn_with` the mobject its own outline,
     lines, copies or disc are drawn with (`Circumscribe`'s target, the source
-    of `TransformFromCopy`), or None for a point.
+    of `TransformFromCopy`), or None for a point. Of a Succession only the
+    first turn is looked at, as `leaf_animations` does: each later turn
+    shows its own when it begins (`Succession._turn_to`).
     """
     result = {}
     pending = [animation]
@@ -98,7 +100,7 @@ def companions(animation):
             for leaf in leaf_animations(anim):
                 result.setdefault(leaf.mobject, anchor)
         elif isinstance(anim, AnimationGroup):
-            pending.extend(reversed(anim.animations))
+            pending.extend(reversed(anim.animations[:1] if isinstance(anim, Succession) else anim.animations))
     return list(result.items())
 
 
