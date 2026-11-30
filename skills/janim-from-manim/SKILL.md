@@ -19,14 +19,14 @@ that differ (measured, not remembered), and what does not exist.
 | `Create` / `ShowCreation` | both names, one class |
 | `m.animate.shift(RIGHT).set_color(YELLOW)` | identical — GL's EAGER builder: the target is built when the line runs (§3) |
 | `Text("hi", font_size=48)` | works; `size=0.6` is Janim's own unit (scene units) |
-| `MathTex`, `Tex`, `TexText` through LaTeX | identical names; `isolate=` and `t2c=` give the keys (`janim-text`) |
+| `MathTex`, `Tex`, `TexText` through LaTeX | GL's names mean the same here. From CE, `MathTex` stays, but CE's `Tex` is TEXT mode (`tex_environment="center"`, CE 0.22.0): write `TexText`. Janim's `Tex` is math mode, so a CE `Tex("Hello world")` silently comes out as math italics without the space, and a `$` inside is a LaTeX error. `isolate=` and `t2c=` give the keys (`janim-text`) |
 | `MarkupText` (Pango markup) | none — `Text` with `t2c`/`t2w` |
 | `config.frame_rate = 60`, `manim.cfg`, `with tempconfig({…})` | `Scene` kwargs: `Demo(fps=60, resolution=(1920, 1080)).render()`; a dict splatted in is the config dict |
 | `manim -pql file.py Demo` | `bin/janim render file.py:Demo -ql -p` |
 | `self.camera.frame` (CE), `self.frame` (GL) | `self.frame`, a `CameraFrame`: `set_frame_height(6)`, `scale_frame(0.5)`, `move_to`, `reorient` |
-| `MovingCameraScene`, `ThreeDScene` | exist; `MovingCameraScene` IS `Scene` (every camera animates); `ThreeDScene` starts at θ = −30°, φ = 70° with the depth test on |
-| `self.set_camera_orientation(phi=70 * DEGREES, theta=-30 * DEGREES)` | `self.frame.reorient(-30, 70)` — THETA FIRST, in DEGREES |
-| `self.move_camera(phi=…, theta=…)` | `self.play(self.frame.animate.reorient(theta_deg, phi_deg))` |
+| `MovingCameraScene`, `ThreeDScene` | exist; `MovingCameraScene` IS `Scene` (every camera animates); `ThreeDScene` starts at GL's `reorient(-30, 70)` with the depth test on (CE's starts looking straight down, φ = 0, θ = −90°: Janim's `reorient(0, 0)`) |
+| `self.set_camera_orientation(phi=70 * DEGREES, theta=-30 * DEGREES)` (CE) | `self.frame.reorient(60, 70)`: THETA FIRST, in DEGREES, and CE's θ PLUS 90° (CE rests at θ = −90°, Janim and GL at 0°). The literal `reorient(-30, 70)` shows the scene from a quarter turn away |
+| `self.move_camera(phi=…, theta=…)` (CE) | `self.play(self.frame.animate.reorient(theta_deg + 90, phi_deg))`; it slerps, so it takes the short way round |
 | `self.begin_ambient_camera_rotation(rate=0.1)` | `self.frame.add_updater(lambda f, dt: f.increment_theta(0.1 * dt))` (radians) |
 | `self.add_fixed_in_frame_mobjects(hud)` | `hud.fix_in_frame()` |
 | `Axes(x_range=[-3, 3, 1], y_range=[-2, 2, 1], x_length=6, y_length=4)` | `Axes((-3.0, 3.0, 1.0), (-2.0, 2.0, 1.0), width=6, height=4)`; `plot`, `c2p`, `p2c`, `get_area`, `get_graph_label` as in CE |
