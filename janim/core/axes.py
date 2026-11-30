@@ -528,6 +528,16 @@ class NumberPlane(CoordinateObject):
             self.faded_lines.add(*faded)
         super().__init__(self.faded_lines, self.background_lines, self.axes, z_index=z_index)
 
+    # ManimGL's NumberPlane IS an Axes; here the axes live on `self.axes`
+    # and the plane answers for them.
+    @property
+    def x_axis(self):
+        return self.axes.x_axis
+
+    @property
+    def y_axis(self):
+        return self.axes.y_axis
+
     def coords_to_point(self, x, y=0.0):
         return self.axes.c2p(x, y)
 

@@ -83,6 +83,41 @@ def test_update_graph_without_a_domain_or_with_one_given():
     assert np.allclose(_x_span(ax, bare), (-5.0, 5.0), atol=1e-6)
 
 
+# ------------------------------------------------------- fields on a plane
+
+
+def _rotation(coords):
+    return (-coords[1], coords[0])
+
+
+def test_fields_take_a_number_plane():
+    """docs/3d.md: the supported coordinate systems are Axes, NumberPlane and ThreeDAxes."""
+    from janim import NumberPlane, StreamLines, VectorField
+
+    plane = NumberPlane((-3.0, 3.0, 1.0), (-2.0, 2.0, 1.0), width=7.0, height=4.5).shift((0.3, -0.2, 0.0))
+    lines = StreamLines(_rotation, plane, solution_time=0.6, dt=0.1)
+    through_axes = StreamLines(_rotation, plane.axes, solution_time=0.6, dt=0.1)
+    assert len(lines.submobjects) == len(through_axes.submobjects) > 0
+    for line, other in zip(lines.submobjects, through_axes.submobjects):
+        assert np.array_equal(line.points, other.points)
+        assert np.array_equal(line.stroke_rgba, other.stroke_rgba)
+    for max_vect_len in (None, 0.8):
+        field = VectorField(_rotation, plane, max_vect_len=max_vect_len)
+        other = VectorField(_rotation, plane.axes, max_vect_len=max_vect_len)
+        assert np.array_equal(field.points, other.points)
+        assert np.array_equal(field.stroke_width, other.stroke_width)
+
+
+def test_a_plane_answers_for_its_axes_after_a_copy():
+    from janim import NumberPlane
+
+    plane = NumberPlane((-3.0, 3.0, 1.0), (-2.0, 2.0, 1.0))
+    assert plane.x_axis is plane.axes.x_axis and plane.y_axis is plane.axes.y_axis
+    twin = plane.copy().shift((1.0, 0.5, 0.0))
+    assert twin.x_axis is twin.axes.x_axis and twin.x_axis is not plane.x_axis
+    assert np.allclose(twin.x_axis.n2p(0.0), plane.x_axis.n2p(0.0) + np.float32((1.0, 0.5, 0.0)))
+
+
 def main():
     failures = 0
     for name, test in sorted(globals().items()):
@@ -90,9 +125,9 @@ def main():
             try:
                 test()
                 print(f"OK  {name}")
-            except AssertionError as error:
+            except Exception as error:  # an API that is missing fails as loudly as a wrong number
                 failures += 1
-                print(f"BAD {name}: {error}")
+                print(f"BAD {name}: {type(error).__name__}: {error}")
     print("all tests passed" if not failures else f"{failures} test(s) failed")
     return 1 if failures else 0
 
