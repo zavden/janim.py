@@ -12,8 +12,11 @@ Black and transparent both count as "hide", which is what you want — a
 transparent region has no light to give.
 
 What it buys you over an alpha mask: gradients. Paint a mask with
-`set_fill_by_gradient` and you have a soft wipe with a shape you control
-exactly; add a noise texture and you have a dissolve.
+`set_fill_by_gradient(BLACK, WHITE, direction=RIGHT)` and you have a soft
+wipe with a shape you control exactly; add a noise texture and you have a
+dissolve. (`direction` lays the colours ACROSS the shape as a per-pixel ramp;
+without it they go to the outline's points by index, which on a rectangle is
+four corners of grey blended with a diagonal seam, not a ramp.)
 
     python examples/tutorial/c3_03_masks/05_luma_mask.py
 """
@@ -49,14 +52,14 @@ class LumaMask(Scene):
 
         # A gradient painted onto a rectangle: its brightness IS the coverage.
         ramp = Rectangle(width=6.2, height=3.0)
-        ramp.set_fill_by_gradient(BLACK, WHITE)
+        ramp.set_fill_by_gradient(BLACK, WHITE, direction=RIGHT)
         ramp.set_fill(opacity=1.0)
         ramp.set_stroke(opacity=0)
         ramp.move_to((-3.5, -0.2, 0))
 
         # A moving wipe: the same idea with the gradient sliding across.
         wipe = Rectangle(width=6.2, height=3.0)
-        wipe.set_fill_by_gradient(WHITE, BLACK)
+        wipe.set_fill_by_gradient(WHITE, BLACK, direction=RIGHT)   # the ramp travels with the shape
         wipe.set_fill(opacity=1.0)
         wipe.set_stroke(opacity=0)
         wipe.move_to((3.5, -0.2, 0))

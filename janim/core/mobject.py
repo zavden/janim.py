@@ -533,7 +533,9 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
             mob.uniforms["is_fixed_in_frame"] = 0.0
         return self
 
-    def _paint_gradient(self, name, colors):
+    def _paint_gradient(self, name, colors, direction=None):
+        if direction is not None:
+            return self._paint_gradient_along(name, colors, direction)
         if self.has_points():
             rows = getattr(self, name)
             rows[:, :3] = color_gradient(colors, len(rows))[:, :3]
@@ -545,14 +547,64 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         self._data_has_changed = True
         return self
 
-    def set_fill_by_gradient(self, *colors):
-        return self._paint_gradient("fill_rgba", colors)
+    def _paint_gradient_along(self, name, colors, direction):
+        """The colours laid across the bounding box along `direction` (the first at the
+        back, the last at the front), the same for every member with points, so a group
+        gets one gradient. Each point takes the colour where it lies; a fill also gets a
+        per-pixel linear ramp, which moves, turns and stretches with the shape."""
+        from .colorspace import _gradient_at
+        from .gradients import RAMP_RESOLUTION, FillGradient
 
-    def set_stroke_by_gradient(self, *colors):
-        return self._paint_gradient("stroke_rgba", colors)
+        direction = np.asarray(direction, dtype=np.float64)
+        if direction.shape != (3,) or not np.all(np.isfinite(direction)) or not np.any(direction):
+            raise ValueError("a gradient direction needs three finite components, not all zero")
+        x, y, z = direction
+        direction = direction / np.sqrt(x * x + y * y + z * z)
+        box = self.get_bounding_box().astype(np.float64)
+        half = (box[2] - box[0]) / 2
+        reach = abs(direction[0]) * half[0] + abs(direction[1]) * half[1] + abs(direction[2]) * half[2]
+        start = box[1] - reach * direction
+        axis = 2 * reach * direction
+        length = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]
+        ramp = color_gradient(colors, RAMP_RESOLUTION)
+        ramp[:, 3] = 1
+        last = color_gradient(colors, 2)[-1, :3]
+        for mob in self.family_members_with_points():
+            if len(getattr(mob, name)) != len(mob.points):
+                continue  # no colour per point to paint (a cloud, a surface)
+            points = mob.points.astype(np.float64) - start
+            if length > 0:
+                times = (points[:, 0] * axis[0] + points[:, 1] * axis[1] + points[:, 2] * axis[2]) / length
+            else:
+                times = np.zeros(len(points))
+            rows = getattr(mob, name)
+            rows[:, :3] = _gradient_at(colors, times)[:, :3]
+            getattr(mob, "default_" + name)[:3] = last
+            if name == "fill_rgba":
+                baked = rows.copy()
+                baked[:, 3] = 1
+                uv = np.zeros((len(points), 2), dtype=np.float32)
+                uv[:, 0] = times
+                mob.fill_gradient = FillGradient("linear", uv, (0, 0), 0, ramp, baked)
+            mob._data_has_changed = True
+        return self
 
-    def set_color_by_gradient(self, *colors):
-        return self.set_fill_by_gradient(*colors).set_stroke_by_gradient(*colors)
+    def set_fill_by_gradient(self, *colors, direction=None):
+        """The colours along the path (by point index), or across a group by member.
+
+        With `direction` (e.g. RIGHT) they run across the bounding box along it instead,
+        and the fill is a true per-pixel ramp: a rectangle from BLACK to WHITE with
+        `direction=RIGHT` is a left-to-right luma ramp, which by point index it is not.
+        """
+        return self._paint_gradient("fill_rgba", colors, direction)
+
+    def set_stroke_by_gradient(self, *colors, direction=None):
+        return self._paint_gradient("stroke_rgba", colors, direction)
+
+    def set_color_by_gradient(self, *colors, direction=None):
+        if direction is None:
+            return self.set_fill_by_gradient(*colors).set_stroke_by_gradient(*colors)
+        return self.set_fill_by_gradient(*colors, direction=direction).set_stroke_by_gradient(*colors, direction=direction)
 
     def get_fill_color(self):
         return rgb_to_hex(self.fill_rgba[0] if self.has_points() else self.default_fill_rgba)

@@ -166,6 +166,20 @@ def color_gradient(colors, length, *, by="squares"):
     return _mix_rgba(palette[indices], palette[indices + 1], proportions, by)
 
 
+def _gradient_at(colors, times, *, by="squares"):
+    """`color_gradient`'s colours at the given proportions (0…1, clipped) instead of at n even steps."""
+    colors = _expand_colors(colors)
+    times = np.clip(np.asarray(times, dtype=np.float64), 0.0, 1.0)
+    if len(colors) == 1:
+        return np.repeat(np.array(colors[:1]), len(times), axis=0)
+    last = len(colors) - 1
+    positions = times * last
+    indices = np.minimum(positions.astype(np.int64), last - 1)
+    proportions = (positions - indices).astype(np.float32)[:, None]
+    palette = np.array(colors, dtype=np.float32)
+    return _mix_rgba(palette[indices], palette[indices + 1], proportions, by)
+
+
 def interpolate_gradient(colors, alpha, *, by="squares"):
     _check_mix(by)
     colors = _expand_colors(colors)

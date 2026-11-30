@@ -51,7 +51,7 @@ class TrackMatte(Scene):
 
         # RIGHT · "luma" — a gradient's BRIGHTNESS becomes a soft gradient wipe.
         ramp = Rectangle(width=4.8, height=3.0)
-        ramp.set_fill_by_gradient(BLACK, WHITE)
+        ramp.set_fill_by_gradient(BLACK, WHITE, direction=RIGHT)   # across the box, not by point
         ramp.set_fill(opacity=1.0)
         ramp.set_stroke(opacity=0)
         ramp.move_to((3.4, -0.1, 0))

@@ -109,7 +109,11 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   (`YELLOW` is `#FFFF00`; CE's is `ManimCE.YELLOW`), plus the catalogues `X11`,
   `XKCD`, `SVGNAMES`, `AS2700`, `BS381`, `DVIPSNAMES`. `color_gradient(colors,
   n)`, `interpolate_color(a, b, t)` (RGBA floats, mixing the SQUARES like GL),
-  `m.set_color_by_gradient(BLUE, YELLOW)` (along a shape, across a group).
+  `m.set_color_by_gradient(BLUE, YELLOW)` (along a shape by point index,
+  across a group by member); with `direction=RIGHT` (also on
+  `set_fill_by_gradient`/`set_stroke_by_gradient`) the colours run across the
+  bounding box instead and a fill is a true per-pixel ramp, attached to the
+  shape — a rectangle's luma ramp needs it.
 - Background: `self.camera.background = "#14171C"` (or an RGBA tuple);
   `self.camera.background_color = c` (CE's spelling) sets the RGB and keeps
   the opacity, so a transparent render stays transparent. With a composition
