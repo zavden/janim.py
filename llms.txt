@@ -773,6 +773,35 @@ bin/janim codecs                      # what the CLI's ffmpeg can do
   `bin/janim render examples/tutorial/<course>/<file>.py -ql`.
 - `scripts/bootstrap.sh` creates the `.venv` the `bin/janim` launcher uses.
 
+## By design: traps that stay
+
+Each of these looks like a bug and is a decision; each has its way round.
+
+- `Tex` passes a body that starts with `\begin{` through as it is: `align*`
+  works, but `cases`, `aligned` and `pmatrix` need math mode and fail with
+  "Missing $"; wrap them in braces, `Tex(r"{\begin{cases}…\end{cases}}")`.
+- Keys can break LaTeX: isolating `(` inside `\Bigl(` or `\left(` is a
+  "Missing delimiter" error (leave those brackets unkeyed), and isolating
+  `=`, `+`, `-` drops their math spacing (`a = b + c` comes out 26 % narrower).
+- `Text` is ONE line: `"\n"` has no glyph and leaves a 0.33 em gap with a
+  warning; use `Paragraph(*lines)` or one `Text` per line.
+- `path_arc` is ONE number for the whole morph (a list is a `TypeError`);
+  arcs that differ point by point are a `path_func`.
+- `ax.get_graph_label` builds a `Text` (`via="math"` for LaTeX) and CENTRES
+  it on the curve point plus `buff`·`direction`, so a wide label sits on the
+  curve: place it with `next_to` when that matters.
+- Translucent meshes are not depth-sorted (ManimGL sorts their triangles): a
+  0.35-opacity sphere added before a cube hides the cube; add what is inside
+  first.
+- `StreamLines` colours by a FIXED `magnitude_range=(0, 2)` (`VectorField`
+  fits its own maximum), and `AnimatedStreamLines` rewrites the lines' widths
+  in place, so the lines are nearly invisible after it: pass the range, and
+  animate a `copy()` of lines you show again.
+- 854×480 (`-ql`) is not exactly 16:9: the 14.22 × 8 frame is mapped onto it
+  anyway (pixels 0.08 % wider than tall), so an 854×480 picture shown with
+  `height=FRAME_HEIGHT` is resampled; `set_width(FRAME_WIDTH, stretch=True)`
+  makes it exact.
+
 ## Deliberately absent
 
 - No `config`, `tempconfig`, `manim.cfg` or `janim.cfg`: the
