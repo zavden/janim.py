@@ -314,6 +314,9 @@ class DotCloud(Mobject):
         self.points = other.points.copy()
         self.radii = other.radii.copy()
         self.rgba = other.rgba.copy()
+        # the style of points to come is part of the cloud too (an emptied cloud refills from it)
+        self.default_fill_rgba = other.default_fill_rgba.copy()
+        self.default_radius = other.default_radius
         self.glow_factor = other.glow_factor
         self.uniforms["shading"] = other.uniforms["shading"].copy()
         self.depth_test = other.depth_test

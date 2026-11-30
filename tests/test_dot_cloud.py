@@ -224,6 +224,17 @@ def test_empty_cloud_keeps_the_style_it_was_given():
     assert np.allclose(grown.rgba[:, :3], (0.0, 0.0, 1.0)) and np.allclose(grown.radii, 0.3)
 
 
+def test_become_takes_the_style_of_points_to_come():
+    """`become` copies points, radii and colours; the style an EMPTY cloud refills from
+    (`default_fill_rgba`, `default_radius`, new on 2026-11-30) has to come along, or a
+    cloud emptied after `become`/`restore` would refill with the style it had before."""
+    cloud = DotCloud(color=RED, radius=0.2)
+    cloud.become(DotCloud(color=YELLOW, radius=0.05, opacity=0.5))
+    cloud.set_points([(0, 0, 0), (1, 0, 0)])
+    assert cloud.get_color() == YELLOW, cloud.get_color()
+    assert np.allclose(cloud.rgba[:, 3], 0.5) and np.allclose(cloud.radii, 0.05), (cloud.rgba, cloud.radii)
+
+
 def main():
     failures = 0
     for name, test in sorted(globals().items()):
