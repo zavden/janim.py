@@ -60,6 +60,25 @@ def without_family(roots, gone):
     return list(dict.fromkeys(result))
 
 
+def shown_through_parents(mob, known, roots):
+    """True for a new group of parts that roots on stage already draw (`tex["x"]`, `svg["id"]`).
+
+    Adding it would make it a root, flatten the parents of its parts and draw
+    those parts last; ManimGL's `begin_animations` leaves the stage as it is
+    too. A group that brings points or updaters of its own, or that gathers
+    roots (`VGroup(a, b)`: it becomes their root), is still added.
+    """
+    drawn = False
+    for member in mob.get_family():
+        if member in known:
+            if member in roots:
+                return False
+            drawn = drawn or member.has_points()
+        elif member.has_points() or member.updaters:
+            return False
+    return drawn
+
+
 def selection(value, name):
     if value is None:
         return value
@@ -310,11 +329,15 @@ class Scene:
 
     def _add_animated(self, animation):
         known = family_lookup(self.mobjects)
+        roots = dict.fromkeys(self.mobjects)
         pending = []
         pending_family = {}
         for leaf in leaf_animations(animation):
             mob = leaf.mobject
             if mob not in known:
+                if shown_through_parents(mob, known, roots):
+                    continue
+                roots[mob] = None
                 members = family_lookup([mob])
                 # Disjoint additions commute with removal of their families.
                 # Flush before an overlap to retain sequential promotion and

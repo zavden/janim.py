@@ -122,6 +122,11 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   move `m` in `self.mobjects`, which is also the UPDATE order — a trail sent
   to the back samples one frame late, so layer it with `set_z_index`.
   `self.add(m)` of something already on stage moves it to the end.
+- `play` adds what it animates when it is not on stage, except a NEW group
+  made only of parts already on stage (`tex["x"]`, `svg["glass"]`,
+  `tex[1:4]`): the parent keeps its place and the part its draw order. A
+  group of roots (`VGroup(a, b)`), or one that brings points or updaters of
+  its own, is added and becomes their root, drawn last.
 - Copies: `m.copy()` is deep (an `ImageMobject` shares its pixels);
   `m.become(other)` adopts another's points and style; `m.save_state()` …
   `Restore(m)`; `m.generate_target()` … `MoveToTarget(m)`.
