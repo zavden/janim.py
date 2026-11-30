@@ -110,6 +110,11 @@ class Succession(AnimationGroup):
         self.active = None
         self.stage = None
 
+    def update_rate_info(self, run_time=None, rate_func=None, lag_ratio=None):
+        # The turns follow one another whatever the lag: a lag_ratio handed to play is the
+        # lag of play's other animations and does not re-time this one (nor does GL's).
+        return super().update_rate_info(run_time, rate_func, None)
+
     def begin(self):
         if not self.animations:
             raise ValueError("Succession needs at least one animation")

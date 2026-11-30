@@ -235,6 +235,18 @@ def test_play_lag_ratio_rebuilds_the_group_timings():
     assert scene.frames == 30 and group.max_end_time == 2.0
 
 
+def test_play_lag_ratio_leaves_a_succession_alone():
+    """A Succession's turns follow one another whatever the lag, so a lag_ratio given to play
+    does not re-time it: Succession(Wait 1, FadeIn 1, Wait 1) lasts 3 s with or without
+    play(..., lag_ratio=0), as on ef2c00b and in ManimGL. Re-timed like a group, it was
+    squeezed into 1 s (each turn a third of a second)."""
+    for lag in (None, 0.0, 0.5):
+        scene = _quiet_scene()
+        kwargs = {} if lag is None else {"lag_ratio": lag}
+        scene.play(Succession(Wait(1.0), FadeIn(Square()), Wait(1.0)), FadeIn(Circle(), lag_ratio=0.5), **kwargs)
+        assert scene.frames == 30, (lag, scene.frames)
+
+
 def test_play_lag_ratio_equal_to_the_group_changes_nothing():
     """Control: the same lag_ratio does not rebuild anything."""
     group = LaggedStart(Wait(1), Wait(1), lag_ratio=0.25)
