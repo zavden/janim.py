@@ -118,6 +118,162 @@ def test_a_plane_answers_for_its_axes_after_a_copy():
     assert np.allclose(twin.x_axis.n2p(0.0), plane.x_axis.n2p(0.0) + np.float32((1.0, 0.5, 0.0)))
 
 
+# ------------------------------------------------ array forms of the maps
+
+
+def _moved_axes():
+    return Axes((-3.0, 5.0, 1.0), (-2.0, 4.0, 0.5), width=7.3, height=5.1).rotate(0.3).scale(1.7).shift((0.37, -1.21, 0.0))
+
+
+def test_scalar_maps_keep_their_bits():
+    """The scalar forms, measured on ef2c00b (before the array forms): the same float32 bits."""
+    from janim import NumberLine, NumberPlane
+
+    def bits(point):
+        return np.asarray(point, dtype=np.float32).view(np.uint32).tolist()
+
+    ax = _moved_axes()
+    assert bits(ax.c2p(2.718281828459045, -1.25)) == [1080878057, 3226844034, 0]
+    assert [float(value).hex() for value in ax.p2c(ax.c2p(2.718281828459045, -1.25))] == [
+        "0x1.5bf0aa107eb9ep+1",
+        "-0x1.3ffffbf30bd64p+0",
+    ]
+    plane = NumberPlane((-4.0, 4.0, 1.0), (-3.0, 3.0, 1.0), width=9.1, height=6.3).shift((0.11, 0.23, 0.0))
+    assert bits(plane.n2p(-2.5 + 0.75j)) == [3224303043, 1065500016, 0]
+    back = plane.p2n(plane.n2p(-2.5 + 0.75j))
+    assert isinstance(back, complex) and (back.real.hex(), back.imag.hex()) == ("-0x1.400000e10e104p+1", "0x1.7ffffc30c30e0p-1")
+    line = NumberLine((-2.0, 7.0, 1.0), width=8.3, include_tip=True).rotate(-0.7).shift((0.2, 0.9, 0.0))
+    assert bits(line.n2p(0.3)) == [3215787806, 1074610238, 0]
+    assert float(line.p2n(line.n2p(0.3))).hex() == "0x1.7c57d30e6c058p-2"
+    assert isinstance(ax.p2c((1.0, 2.0, 0.0))[0], float)
+
+
+def test_array_maps_are_the_scalar_maps_row_by_row():
+    """ManimGL's array forms (n2p of shape s gives s + (3,), p2n of (..., 3) gives (...)), each row
+    the same bits as the scalar call."""
+    from janim import NumberLine, NumberPlane, ThreeDAxes
+
+    xs = np.linspace(-4.0, 6.0, 41)
+    ys = np.linspace(5.0, -3.0, 41) ** 3 / 25.0
+    ax = _moved_axes()
+    points = ax.c2p(xs, ys)
+    assert points.shape == (41, 3) and points.dtype == np.float32
+    assert np.array_equal(points, np.array([ax.c2p(float(x), float(y)) for x, y in zip(xs, ys)]))
+    back_x, back_y = ax.p2c(points)
+    assert np.array_equal(back_x, [ax.p2c(point)[0] for point in points])
+    assert np.array_equal(back_y, [ax.p2c(point)[1] for point in points])
+    assert ax.c2p(xs, 0.0).shape == (41, 3) and ax.c2p(1.0, list(ys[:4])).shape == (4, 3)
+
+    line = NumberLine((-2.0, 7.0, 1.0), width=8.3, include_tip=True).rotate(-0.7)
+    grid = line.n2p(xs[:40].reshape(5, 8))
+    assert grid.shape == (5, 8, 3)
+    assert np.array_equal(grid.reshape(-1, 3), np.array([line.n2p(float(x)) for x in xs[:40]]))
+    assert line.p2n(grid).shape == (5, 8)
+    assert np.array_equal(line.p2n(grid).ravel(), [line.p2n(point) for point in grid.reshape(-1, 3)])
+
+    three = ThreeDAxes().rotate(0.4, axis=(1.0, 1.0, 0.0))
+    zs = np.cos(xs)
+    cube = three.c2p(xs, ys, zs)
+    assert np.array_equal(cube, np.array([three.c2p(float(x), float(y), float(z)) for x, y, z in zip(xs, ys, zs)]))
+    assert all(np.array_equal(axis, [three.p2c(point)[k] for point in cube]) for k, axis in enumerate(three.p2c(cube)))
+
+    plane = NumberPlane((-4.0, 4.0, 1.0), (-3.0, 3.0, 1.0)).shift((0.1, 0.2, 0.0))
+    numbers = xs + 1j * ys
+    on_plane = plane.n2p(numbers)
+    assert np.array_equal(on_plane, np.array([plane.n2p(complex(z)) for z in numbers]))
+    assert plane.n2p(list(numbers[:3])).shape == (3, 3)
+    back = plane.p2n(on_plane)
+    assert back.dtype == np.complex128 and np.array_equal(back, [plane.p2n(point) for point in on_plane])
+
+
+def test_array_points_need_three_components():
+    ax = _moved_axes()
+    for bad in (np.zeros((4, 2)), [[0.0, 1.0]]):
+        try:
+            ax.p2c(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"p2c accepted points of shape {np.shape(bad)}")
+
+
+# ------------------------------------------------- a plane answers as Axes
+
+
+def test_a_number_plane_answers_the_axes_api():
+    """GL's NumberPlane is an Axes: plot, the unit sizes and the graph helpers live on it."""
+    from janim import NumberPlane
+
+    plane = NumberPlane((-4.0, 4.0, 1.0), (-3.0, 3.0, 1.0), width=10.0, height=6.0).shift((0.4, -0.3, 0.0))
+    assert plane.get_x_unit_size() == 1.25 and plane.get_y_unit_size() == 1.0
+    assert plane.x_range == (-4.0, 4.0, 1.0) and plane.y_range == (-3.0, 3.0, 1.0)
+    assert plane.get_x_axis() is plane.axes.x_axis and plane.get_y_axis() is plane.axes.y_axis
+
+    def parabola(x):
+        return 0.25 * x * x - 1.0
+
+    graph = plane.plot(parabola, x_range=(-3.0, 3.0), color="#58C4DD")
+    assert np.array_equal(graph.points, plane.axes.plot(parabola, x_range=(-3.0, 3.0)).points)
+    assert np.array_equal(plane.get_graph(parabola).points, plane.axes.get_graph(parabola).points)
+    assert np.array_equal(plane.i2gp(1.5, graph), plane.axes.c2p(1.5, parabola(1.5)))
+    assert np.array_equal(plane.get_area(graph, -1.0, 2.0).points, plane.axes.get_area(graph, -1.0, 2.0).points)
+    rects = plane.get_riemann_rectangles(graph, x_range=(-2.0, 2.0), dx=1.0)
+    assert [bool(rect.positive) for rect in rects] == [False, False, False, False]
+    assert np.array_equal(plane.get_v_line(1.0, 2.0).points, plane.axes.get_v_line(1.0, 2.0).points)
+    plane.update_graph(graph, lambda x: -parabola(x))
+    assert np.allclose(plane.p2c(graph.points[-1]), (3.0, -1.25), atol=1e-5)
+
+
+def test_coordinate_labels_sit_where_gl_puts_them():
+    """GL 1.7.2, NumberPlane((-3, 3, 1), (-2, 2, 1)).add_coordinate_labels(): -3..3 on x and
+    -2..2 on y without 0, each down-left of its point, SMALL_BUFF away (GL's label "-1" on x has
+    its top at -0.100 and its right edge at -1.100)."""
+    from janim import Axes, NumberPlane
+
+    plane = NumberPlane((-3.0, 3.0, 1.0), (-2.0, 2.0, 1.0))
+    labels = plane.add_coordinate_labels()
+    assert labels is plane.coordinate_labels and len(labels) == 2
+    assert [label.get_value() for label in labels[0]] == [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
+    assert [label.get_value() for label in labels[1]] == [-2.0, -1.0, 1.0, 2.0]
+    family = plane.get_family()
+    for group, axis in zip(labels, (plane.x_axis, plane.y_axis)):
+        for label in group:
+            corner = label.get_corner((1, 1, 0))
+            assert np.allclose(corner[:2], axis.n2p(label.get_value())[:2] - 0.1, atol=1e-5), (label.get_value(), corner)
+            assert label in family
+    # Axes keep their own config: under the x ticks and left of the y ticks, 0.25 away, the
+    # digits (not the minus sign) under the tick
+    ax = Axes((-3.0, 3.0, 1.0), (-2.0, 2.0, 1.0))
+    x_labels, y_labels = ax.add_coordinate_labels()
+    minus_one = x_labels[2]
+    assert minus_one.get_value() == -1.0 and len(minus_one) == 2
+    assert np.isclose(float(minus_one.get_top()[1]), -0.25, atol=1e-5)
+    assert abs(float(minus_one[1].get_center()[0]) + 1.0) < abs(float(minus_one.get_center()[0]) + 1.0)
+    assert np.isclose(float(y_labels[0].get_right()[0]), -0.25, atol=1e-5)
+
+
+def test_complex_plane_labels_are_complex_numbers():
+    """GL 1.7.2, ComplexPlane((-2, 2, 1), (-2, 2, 1)): the default numbers are
+    [-1, 0, 1, 2, -1j, 1j, 2j], the labels are added to the plane, and "1i" reads "i"."""
+    from janim import ComplexPlane, NumberPlane
+
+    plane = ComplexPlane((-2.0, 2.0, 1.0), (-2.0, 2.0, 1.0))
+    assert isinstance(plane, NumberPlane) and plane.get_unit_size() == 1.0
+    assert plane.get_default_coordinate_values() == [-1.0, 0.0, 1.0, 2.0, -1j, 1j, 2j]
+    assert plane.get_default_coordinate_values(skip_first=False)[0] == -2.0
+    assert plane.add_coordinate_labels() is plane
+    labels = plane.coordinate_labels
+    assert labels in plane.submobjects and len(labels) == 7
+    glyphs = [len(label.submobjects) for label in labels]
+    assert glyphs == [2, 1, 1, 1, 2, 1, 2], glyphs          # "-1" "0" "1" "2" "-i" "i" "2i"
+    for label, z, shrunk in zip(labels, plane.get_default_coordinate_values(), (0, 0, 0, 0, 1, 1, 0)):
+        point = plane.n2p(z)
+        corner = label.get_corner((1, 1, 0))
+        if shrunk:      # "-1i" and "1i" lose their 1 about their centre: inside GL's corner
+            assert corner[0] < point[0] - 0.1 and corner[1] <= point[1] - 0.1 + 1e-5, (z, corner)
+        else:
+            assert np.allclose(corner[:2], point[:2] - 0.1, atol=1e-5), (z, corner)
+
+
 def main():
     failures = 0
     for name, test in sorted(globals().items()):

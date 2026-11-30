@@ -355,16 +355,26 @@ move = t.animate(rate_func=smooth).set_value(2.0)
   `Axes(x_range, y_range, width=…, height=…, include_numbers=False,
   x_axis_config=…)` — any other keyword (`color`, `label_size`,
   `numbers_to_exclude`…) goes to both axes —, `NumberPlane(x_range, y_range,
-  faded_line_ratio=4)`, `ComplexPlane`, `PolarPlane(r_max=4, radius=3)` with
-  `plane.polar_to_point(theta, r)`, `ThreeDAxes(…, width, height, depth)`.
-- `ax.c2p(x, y)` / `ax.p2c(point)`, `ax.plot(f, x_range=(a, b[, step]),
+  faded_line_ratio=4)` (its axes are `plane.axes`, and the plane answers
+  every `Axes` method below for them, as GL's plane IS an Axes),
+  `ComplexPlane` (a NumberPlane whose `add_coordinate_labels()` writes
+  `-1`, `i`, `2i`…; every plane's `n2p`/`p2n` take complex numbers),
+  `PolarPlane(r_max=4, radius=3)` with `plane.polar_to_point(theta, r)`,
+  `ThreeDAxes(…, width, height, depth)`.
+- `ax.c2p(x, y)` / `ax.p2c(point)`, also on arrays as in ManimGL
+  (`ax.c2p(xs, ys)` → `(n, 3)`, `ax.p2c(points)` → `(xs, ys)`, and
+  `n2p`/`p2n` alike; each row has the bits of the scalar call),
+  `ax.plot(f, x_range=(a, b[, step]),
   n=100, color=…, stroke_width=4.0, discontinuities=[…])` (a cut makes two
   subpaths instead of a vertical jump), `ax.update_graph(graph, f)`
   (re-samples IN PLACE, over the graph's own `x_range`),
   `ax.get_area(f_or_graph, x0, x1, opacity=0.35)`
   (the EXACT polygon under the curve), `ax.get_graph_label(graph, "text",
   x=…, direction=UR)`, `ax.get_v_line(x, y)`, `ax.get_h_line(x, y)`,
-  `ax.get_parametric_curve(f)`, `ax.x_axis`, `ax.x_range`.
+  `ax.get_parametric_curve(f)`, `ax.get_riemann_rectangles(graph,
+  x_range=…, dx=…)` (GL's: a positive bar stands on the axis, a negative one
+  hangs from it), `ax.add_coordinate_labels()` (GL's numbers; a plane puts
+  them down-left), `ax.get_x_unit_size()`, `ax.x_axis`, `ax.x_range`.
 - THE DESIGN DECISION: the map is read off the LIVE geometry, never stored.
   `ax.shift`, `ax.scale`, even `ax.rotate` move the whole coordinate world,
   and `c2p` after the move lands right. An `Axes` IS a VGroup: add, fade and

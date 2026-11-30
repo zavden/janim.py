@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from janim.constants import BLUE, DOWN, GREY_A, GREY_B, LEFT, ORIGIN, UP, WHITE
+from janim.constants import BLUE, DL, DOWN, GREY_A, GREY_B, LEFT, ORIGIN, SMALL_BUFF, UP, WHITE
 from ._ranges import linear_range, step_range
 from .algebra import norm, rotate_vector
 from .functions import ParametricCurve
@@ -19,6 +19,10 @@ def tick_range(start, stop, step):
         return []
     count = math.floor((stop - start) / step + 1e-6)
     return [start + index * step for index in range(count + 1)]
+
+
+# What ManimGL's maps take as arrays; a number (or a 0-d array) keeps the scalar path.
+_ARRAYS = (np.ndarray, list, tuple)
 
 
 def _near(first, second):
@@ -116,6 +120,11 @@ class NumberLine(CoordinateObject):
         first, last = self.axis.get_start_and_end()
         if self.include_tip:
             last = last + np.float32(self.tip_config["length"]) * self.get_unit_vector()
+        if isinstance(value, _ARRAYS) and np.ndim(value):
+            # ManimGL's array form: shape (*value.shape, 3), each row the
+            # float32 the scalar form gives, through the same operations
+            alpha = (np.asarray(value, dtype=np.float64) - self.x_min) / (self.x_max - self.x_min)
+            return first + alpha.astype(np.float32)[..., None] * (last - first)
         alpha = (float(value) - self.x_min) / (self.x_max - self.x_min)
         return first + np.float32(alpha) * (last - first)
 
@@ -126,18 +135,31 @@ class NumberLine(CoordinateObject):
         return (vector / norm(vector)).astype(np.float32)
 
     def get_number_mobject(self, x, direction=None, buff=None, unit=1.0, unit_tex="", **number_config):
-        """ManimGL's: a DecimalNumber beside the tick of `x` (number_line.py:161-186)."""
+        """ManimGL's: a DecimalNumber beside the tick of `x` (number_line.py:161-196)."""
         from janim.text.numbers import DecimalNumber
 
         config = {**self.decimal_number_config, **number_config}
         if unit_tex:
             config["unit"] = unit_tex
         number = DecimalNumber(x / unit, **config)
+        direction = self.line_to_number_direction if direction is None else point3(direction)
         number.next_to(
             self.number_to_point(x),
-            self.line_to_number_direction if direction is None else point3(direction),
+            direction,
             buff=self.line_to_number_buff if buff is None else buff,
         )
+        if x < 0 and direction[0] == 0:
+            # the digits, not the minus sign, sit under the tick
+            number.shift(np.float32(number[0].get_width() / 2) * LEFT)
+        if abs(x) == unit and unit_tex:
+            # "1i" reads "i" and "-1i" reads "-i"
+            center = number.get_center()
+            if x > 0:
+                number.remove(number[0])
+            else:
+                number.remove(number[1])
+                number[0].next_to(number[1], LEFT, buff=number[0].get_width() / 4)
+            number.move_to(center)
         return number
 
     def add_numbers(self, x_values=None, excluding=None, font_size=24, **kwargs):
@@ -161,6 +183,17 @@ class NumberLine(CoordinateObject):
         vector = (last - first).astype(np.float64)
         squares = vector * vector
         length2 = (squares[0] + squares[1]) + squares[2]
+        point = np.asarray(point, dtype=np.float32)
+        if point.ndim > 1:
+            # ManimGL's array form: points (..., 3) give numbers (...), each
+            # the float the scalar form gives for that row
+            if point.shape[-1] != 3:
+                raise ValueError("a point or direction must have three components")
+            if length2 == 0:
+                return np.full(point.shape[:-1], self.x_min)
+            products = (point.astype(np.float64) - first.astype(np.float64)) * vector
+            alpha = ((products[..., 0] + products[..., 1]) + products[..., 2]) / length2
+            return self.x_min + alpha * (self.x_max - self.x_min)
         if length2 == 0:
             return self.x_min
         products = (point3(point).astype(np.float64) - first.astype(np.float64)) * vector
@@ -260,6 +293,20 @@ class Axes(CoordinateObject):
 
     def get_origin(self):
         return self.x_axis.number_to_point(0)
+
+    def get_x_unit_size(self):
+        return self.x_axis.get_unit_size()
+
+    def get_y_unit_size(self):
+        return self.y_axis.get_unit_size()
+
+    def add_coordinate_labels(self, x_values=None, y_values=None, excluding=(0,), **kwargs):
+        """ManimGL's (coordinate_systems.py:520-532): `add_numbers` on the x and the y axis (the
+        numbers join each axis); the two groups are kept as `self.coordinate_labels`."""
+        self.coordinate_labels = VGroup()
+        for axis, values in ((self.x_axis, x_values), (self.y_axis, y_values)):
+            self.coordinate_labels.add(axis.add_numbers(values, excluding=excluding, **kwargs))
+        return self.coordinate_labels
 
     def coords_to_point(self, x, y=0.0):
         # GL's `c2p(x)`: a coordinate not given is the origin's.
@@ -538,6 +585,65 @@ class NumberPlane(CoordinateObject):
     def y_axis(self):
         return self.axes.y_axis
 
+    @property
+    def x_range(self):
+        return self.axes.x_range
+
+    @property
+    def y_range(self):
+        return self.axes.y_range
+
+    def get_x_axis(self):
+        return self.axes.x_axis
+
+    def get_y_axis(self):
+        return self.axes.y_axis
+
+    def get_x_unit_size(self):
+        return self.axes.get_x_unit_size()
+
+    def get_y_unit_size(self):
+        return self.axes.get_y_unit_size()
+
+    def plot(self, *args, **kwargs):
+        return self.axes.plot(*args, **kwargs)
+
+    get_graph = plot
+
+    def update_graph(self, *args, **kwargs):
+        return self.axes.update_graph(*args, **kwargs)
+
+    def get_graph_label(self, *args, **kwargs):
+        return self.axes.get_graph_label(*args, **kwargs)
+
+    def get_parametric_curve(self, *args, **kwargs):
+        return self.axes.get_parametric_curve(*args, **kwargs)
+
+    def get_area(self, *args, **kwargs):
+        return self.axes.get_area(*args, **kwargs)
+
+    def input_to_graph_point(self, *args, **kwargs):
+        return self.axes.input_to_graph_point(*args, **kwargs)
+
+    i2gp = input_to_graph_point
+
+    def get_riemann_rectangles(self, *args, **kwargs):
+        return self.axes.get_riemann_rectangles(*args, **kwargs)
+
+    def get_v_line(self, *args, **kwargs):
+        return self.axes.get_v_line(*args, **kwargs)
+
+    def get_h_line(self, *args, **kwargs):
+        return self.axes.get_h_line(*args, **kwargs)
+
+    def add_coordinate_labels(self, x_values=None, y_values=None, excluding=(0,), **kwargs):
+        """ManimGL's: the numbers down-left of where the lines meet the axes, SMALL_BUFF away
+        (GL's plane gives its axes that config); `direction=` and `buff=` move them."""
+        kwargs.setdefault("direction", DL)
+        kwargs.setdefault("buff", SMALL_BUFF)
+        self.coordinate_labels = self.axes.add_coordinate_labels(x_values, y_values, excluding=excluding, **kwargs)
+        return self.coordinate_labels
+
     def coords_to_point(self, x, y=0.0):
         return self.axes.c2p(x, y)
 
@@ -552,17 +658,56 @@ class NumberPlane(CoordinateObject):
         return self.axes.get_origin()
 
     def number_to_point(self, value):
+        if isinstance(value, _ARRAYS) and np.ndim(value):
+            value = np.asarray(value)
         return self.c2p(value.real, value.imag)
 
     n2p = number_to_point
 
     def point_to_number(self, point):
-        return complex(*self.p2c(point))
+        x, y = self.p2c(point)
+        if isinstance(x, np.ndarray):
+            numbers = np.empty(np.shape(x), dtype=np.complex128)
+            numbers.real, numbers.imag = x, y
+            return numbers
+        return complex(x, y)
 
     p2n = point_to_number
 
 
-ComplexPlane = NumberPlane
+class ComplexPlane(NumberPlane):
+    """ManimGL's: a NumberPlane labelled with complex numbers. Every plane here
+    takes complex numbers in `n2p` / `p2n`; this one adds GL's labels and unit."""
+
+    def get_unit_size(self):
+        return self.x_axis.get_unit_size()
+
+    def get_default_coordinate_values(self, skip_first=True):
+        """GL's: the ticks of both axes but the first of each, the y ones imaginary
+        (GL skips the first ticks even with skip_first=False; here the flag counts)."""
+        start = 1 if skip_first else 0
+        x_numbers = self.x_axis.get_tick_range()[start:]
+        y_numbers = self.y_axis.get_tick_range()[start:]
+        return [*x_numbers, *(complex(0, y) for y in y_numbers if abs(y) >= 1e-8)]
+
+    def add_coordinate_labels(self, numbers=None, skip_first=True, font_size=36, **kwargs):
+        """GL's (coordinate_systems.py:765-791): a number beside the axis it is closer to, the
+        imaginary ones with an "i", down-left and SMALL_BUFF away; kept as
+        `self.coordinate_labels` and added to the plane."""
+        if numbers is None:
+            numbers = self.get_default_coordinate_values(skip_first)
+        kwargs.setdefault("direction", DL)
+        kwargs.setdefault("buff", SMALL_BUFF)
+        self.coordinate_labels = VGroup()
+        for number in numbers:
+            z = complex(number)
+            if abs(z.imag) > abs(z.real):
+                label = self.y_axis.get_number_mobject(z.imag, font_size=font_size, unit_tex="i", **kwargs)
+            else:
+                label = self.x_axis.get_number_mobject(z.real, font_size=font_size, **kwargs)
+            self.coordinate_labels.add(label)
+        self.add(self.coordinate_labels)
+        return self
 
 
 class PolarPlane(CoordinateObject):
