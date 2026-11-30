@@ -113,7 +113,12 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   `ValueTracker`, a `Surface`, an `ImageMobject` — and moves and animates like
   a VGroup. `VDict` is a VGroup addressed by name.
 - Draw order: the last added draws on top; `m.set_z_index(z)` sorts the
-  DRAWING only (stable); `self.bring_to_front(m)` / `self.bring_to_back(m)`
+  DRAWING only (stable) and is recursive. Roots are sorted among ALL roots,
+  as in CE and GL: a root halo at z = -1 goes under the grid as well (to back
+  one formula only, add the halo right before it). A child is sorted among
+  its SIBLINGS only, where CE and GL sort one flattened list (a child at
+  z = 1 rises over every other root there, over its siblings here).
+  `self.bring_to_front(m)` / `self.bring_to_back(m)`
   move `m` in `self.mobjects`, which is also the UPDATE order — a trail sent
   to the back samples one frame late, so layer it with `set_z_index`.
   `self.add(m)` of something already on stage moves it to the end.
