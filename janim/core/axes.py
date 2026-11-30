@@ -420,7 +420,8 @@ class Axes(CoordinateObject):
                 height=float(norm(height_vector.astype(np.float64))),
             )
             rect.positive = height_vector[1] > 0
-            rect.move_to(self.c2p(x0, 0), (-1, 1, 0) if rect.positive else (-1, -1, 0))
+            # GL's DL / UL: a positive bar stands on the axis, a negative one hangs from it
+            rect.move_to(self.c2p(x0, 0), (-1, -1, 0) if rect.positive else (-1, 1, 0))
             rects.append(rect)
         result = VGroup(*rects)
         for rect, color in zip(rects, color_gradient(list(colors), max(len(rects), 1))):
