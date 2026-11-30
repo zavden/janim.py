@@ -1,5 +1,5 @@
-"""Composed animations in time: Succession's turns, a group's time_span and
-a lag_ratio handed to play.
+"""Composed animations in time: Succession's turns, a group's time_span, a
+lag_ratio handed to play, and matching transforms that copy in `begin`.
 
 Run it directly (`python tests/test_composition_timing.py`) or with pytest.
 No frame is drawn: the scenes here draw only frame 10**9, so `play` runs its
@@ -241,6 +241,104 @@ def test_play_lag_ratio_equal_to_the_group_changes_nothing():
     timings = list(group.anims_with_timings)
     group.update_rate_info(lag_ratio=0.25)
     assert group.anims_with_timings == timings and group.run_time == 1.25
+
+
+# ── matching transforms copy in begin (E6) ────────────────────────────────────
+
+
+def _parts():
+    source = VGroup(Square(side_length=0.6), Circle(radius=0.3).shift(RIGHT), Triangle().scale(0.3).shift(2 * RIGHT))
+    target = VGroup(Circle(radius=0.3), Square(side_length=0.6).shift(RIGHT)).shift(2 * DOWN)
+    return source, target
+
+
+def test_transform_matching_shapes_copies_in_begin():
+    """Built, then the source moves 3 left, then played: the morph starts
+    from where the source IS (it started from where it was when built, the
+    rule of the engine is snapshot in begin)."""
+    scene = _quiet_scene()
+    source, target = _parts()
+    scene.add(source)
+    morph = TransformMatchingShapes(source, target)
+    scene.play(source.animate.shift(3 * LEFT))
+    first = []
+    scene.frame_hook = lambda s: first.append(np.array(morph.mobject.get_center())) if not first else None
+    scene.play(morph)
+    starts = [anim.starting_mobject for anim in morph.group.animations]
+    assert np.allclose(starts[0].get_center(), source[0].get_center(), atol=1e-5)
+    assert np.allclose(starts[1].get_center(), source[1].get_center(), atol=1e-5)
+    assert scene.mobjects.count(target) == 1 and source not in scene.mobjects
+    assert morph.mobject.submobjects == [anim.mobject for anim in morph.group.animations]
+
+
+def test_transform_matching_inside_a_succession_sees_the_previous_turn():
+    scene = _quiet_scene()
+    source, target = _parts()
+    scene.add(source)
+    rows = []
+    morph = TransformMatchingShapes(source, target)
+    scene.frame_hook = lambda s: rows.append(_on_stage(s, morph.mobject))
+    scene.play(Succession(ApplyMethod(source.shift, 3 * LEFT), morph), run_time=2)
+    assert rows == [False] * 10 + [True] * 10
+    start = morph.group.animations[0].starting_mobject
+    assert np.allclose(start.get_center(), source[0].get_center(), atol=1e-5)
+    assert np.allclose(source[0].get_center(), 3 * LEFT, atol=1e-5)
+    assert scene.mobjects.count(target) == 1
+
+
+def test_transform_matching_takes_play_lag_ratio_to_its_parts():
+    """Two matched shapes and one that fades: three animations of 1 s, which
+    play(..., lag_ratio=0.5) staggers over 2 s, as TransformMatchingShapes(
+    ..., lag_ratio=0.5) does (it used to be written and ignored)."""
+    morph = TransformMatchingShapes(*_parts())
+    assert morph.run_time == 1.0 and len(morph.group.animations) == 3
+    morph.update_rate_info(lag_ratio=0.5)
+    assert morph.group.lag_ratio == 0.5 and morph.run_time == 2.0
+    morph.begin()
+    assert morph.group.lag_ratio == 0.5 and morph.group.max_end_time == 2.0
+    morph.finish()
+    assert TransformMatchingShapes(*_parts(), lag_ratio=0.5).run_time == 2.0
+
+
+def test_a_subclass_with_its_own_animations_plays_them_as_built():
+    """Control: a subclass that builds its Transforms itself and hands them
+    to `_initialize` (the video kits' `Morph` does) keeps them, copies and
+    all, as before: nothing is rebuilt in `begin`."""
+    from janim import Transform, TransformMatchingTex as Base
+
+    class OwnMorph(Base):
+        def __init__(self, source, target, **kwargs):
+            mine = [Transform(source[0].copy(), target[1].copy())]
+            self.mine = mine[0]
+            self._initialize(source, target, mine, [source[1]], [target[0]], kwargs, kwargs.get("rate_func", linear))
+
+    scene = _quiet_scene()
+    source, target = _parts()
+    scene.add(source)
+    morph = OwnMorph(source, target)
+    built = morph.mine.mobject
+    scene.play(source.animate.shift(3 * LEFT))
+    scene.play(morph)
+    assert morph.group.animations[0] is morph.mine and morph.mine.mobject is built
+    assert np.allclose(morph.mine.starting_mobject.get_center(), ORIGIN, atol=1e-5), "copied when built"
+    assert scene.mobjects.count(target) == 1
+
+
+
+def test_transform_matching_tex_copies_in_begin():
+    if not _require_latex():
+        raise _Skip("latex/dvisvgm not installed")
+    scene = _quiet_scene()
+    source, target = Tex("a+b", isolate=["a", "b"]), Tex("b+a", isolate=["a", "b"]).shift(DOWN)
+    scene.add(source)
+    morph = TransformMatchingTex(source, target)
+    scene.play(source.animate.shift(3 * LEFT))
+    scene.play(morph)
+    moved = {key: part for part in source.get_family() for key in part.get_keys()}
+    for anim in morph.group.animations[:2]:
+        start = anim.starting_mobject
+        assert any(np.allclose(start.get_center(), part.get_center(), atol=1e-5) for part in moved.values()), start.get_center()
+        assert float(start.get_center()[0]) < -2.0
 
 
 def main():

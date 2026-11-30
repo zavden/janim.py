@@ -134,6 +134,15 @@ def match_by_shape(sources, targets, threshold):
     ) if column >= 0 and costs[row, column] <= threshold]
 
 
+def _transforms_of(pairs, motion):
+    """A maker of the Transforms of matched parts over fresh copies: a pair is
+    two lists of parts (copied into VGroups) or two parts (copied as is)."""
+    def copied(parts):
+        return VGroup(*(part.copy() for part in parts)) if isinstance(parts, list) else parts.copy()
+
+    return lambda: [Transform(copied(first), copied(last), **motion) for first, last in pairs]
+
+
 class TransformMatchingTex(Animation):
     def __init__(
         self,
@@ -152,7 +161,7 @@ class TransformMatchingTex(Animation):
         motion = dict(rate_func=rate_func, path_arc=path_arc, path_arc_axis=path_arc_axis)
         sources, targets = _parts_by_key(source), _parts_by_key(target)
         claimed_source, claimed_target = {}, {}
-        animations = []
+        pairs = []
         for key in sorted(sources, key=lambda value: (-len(value), value)):
             destination = key if key_map is None else str(key_map.get(key, key))
             if destination not in targets:
@@ -163,44 +172,83 @@ class TransformMatchingTex(Animation):
                 continue
             claimed_source.update(dict.fromkeys(source_parts))
             claimed_target.update(dict.fromkeys(target_parts))
-            animations.append(
-                Transform(
-                    VGroup(*(part.copy() for part in source_parts)),
-                    VGroup(*(part.copy() for part in target_parts)),
-                    **motion,
-                ),
-            )
+            pairs.append((source_parts, target_parts))
         if match_shapes:
             source_parts = [part for part in glyph_children(source) if part not in claimed_source]
             target_parts = [part for part in glyph_children(target) if part not in claimed_target]
             for first, last in match_by_shape(source_parts, target_parts, threshold):
                 claimed_source[source_parts[first]] = None
                 claimed_target[target_parts[last]] = None
-                animations.append(Transform(source_parts[first].copy(), target_parts[last].copy(), **motion))
-        self._initialize(
+                pairs.append((source_parts[first], target_parts[last]))
+        self._prepare(
             source,
             target,
-            animations,
+            _transforms_of(pairs, motion),
             [part for part in glyph_children(source) if part not in claimed_source],
             [part for part in glyph_children(target) if part not in claimed_target],
             kwargs,
             rate_func,
+            copy_in_begin=True,
         )
 
     def _initialize(self, source, target, animations, source_orphans, target_orphans, kwargs, rate_func):
+        """The hook for subclasses that build their own animations (the kits'
+        `Morph`): those play as they were built, with the copies taken then."""
+        self._prepare(
+            source,
+            target,
+            lambda: list(animations),
+            source_orphans,
+            target_orphans,
+            kwargs,
+            rate_func,
+            copy_in_begin=False,
+        )
+
+    def _prepare(self, source, target, make, source_orphans, target_orphans, kwargs, rate_func, *, copy_in_begin):
+        """Which part goes where is decided before this; `_build` copies the
+        parts, and with `copy_in_begin` it runs again in `begin`, where an
+        animation takes its snapshot (a Succession may begin it much later)."""
+        self.to_remove, self.to_add = source, target
+        self._plan = (make, source_orphans, target_orphans, rate_func)
+        self._copy_in_begin = copy_in_begin
+        self._group_kwargs = dict(kwargs)
+        self.group = self._build()
+        self.hidden = []
+        options = {"run_time": self.group.run_time, "lag_ratio": self.group.lag_ratio, **kwargs}
+        super().__init__(self.group.mobject, **options)
+
+    def _build(self):
+        make, source_orphans, target_orphans, rate_func = self._plan
+        animations = make()
         if source_orphans:
             animations.append(FadeOut(VGroup(*(part.copy() for part in source_orphans)), rate_func=rate_func))
         if target_orphans:
             animations.append(FadeIn(VGroup(*(part.copy() for part in target_orphans)), rate_func=rate_func))
         if not animations:
-            animations.append(FadeTransform(source.copy(), target, rate_func=rate_func))
-        self.group = AnimationGroup(*animations, **kwargs)
-        self.to_remove, self.to_add = source, target
-        self.hidden = []
-        options = {"run_time": self.group.run_time, "lag_ratio": self.group.lag_ratio, **kwargs}
-        super().__init__(self.group.mobject, **options)
+            animations.append(FadeTransform(self.to_remove.copy(), self.to_add, rate_func=rate_func))
+        return AnimationGroup(*animations, **self._group_kwargs)
+
+    def update_rate_info(self, run_time=None, rate_func=None, lag_ratio=None):
+        if lag_ratio is not None and float(lag_ratio) != self.group.lag_ratio:
+            # As a group's: the matched parts lag as if lag_ratio had been given here.
+            natural = self.run_time == self.group.run_time and "run_time" not in self._group_kwargs
+            self._group_kwargs["lag_ratio"] = float(lag_ratio)
+            self.group.update_rate_info(lag_ratio=lag_ratio)
+            if natural:
+                self.run_time = self.group.run_time
+        return super().update_rate_info(run_time, rate_func, lag_ratio)
 
     def begin(self):
+        if self._copy_in_begin:
+            # The parts are copied as they are NOW; the mobject the scene
+            # holds stays the same, with the new copies inside.
+            fresh = self._build()
+            members = list(fresh.mobject.submobjects)
+            fresh.mobject.set_submobjects([])
+            self.mobject.set_submobjects(members)
+            fresh.mobject = self.mobject
+            self.group = fresh
         if not self.hidden:
             self.hidden = [
                 (
@@ -257,23 +305,18 @@ class TransformMatchingShapes(TransformMatchingTex):
         pairs = match_by_shape(sources, targets, threshold)
         source_indices = dict.fromkeys(first for first, _ in pairs)
         target_indices = dict.fromkeys(last for _, last in pairs)
-        self._initialize(
+        self._prepare(
             source,
             target,
-            [
-                Transform(
-                    sources[first].copy(),
-                    targets[last].copy(),
-                    rate_func=rate_func,
-                    path_arc=path_arc,
-                    path_arc_axis=path_arc_axis,
-                )
-                for first, last in pairs
-            ],
+            _transforms_of(
+                [(sources[first], targets[last]) for first, last in pairs],
+                dict(rate_func=rate_func, path_arc=path_arc, path_arc_axis=path_arc_axis),
+            ),
             [part for index, part in enumerate(sources) if index not in source_indices],
             [part for index, part in enumerate(targets) if index not in target_indices],
             kwargs,
             rate_func,
+            copy_in_begin=True,
         )
 
 

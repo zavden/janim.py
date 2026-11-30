@@ -207,7 +207,9 @@ thing to break when a label grows. Sizes are scene units; the nominal frame is
 - `TransformMatchingTex(a, b, key_map={…}, match_shapes=False)` morphs glyphs
   that share a key (longest first) and fades the rest; when it ends the scene
   holds `b`. `TransformMatchingStrings` is its GL name;
-  `TransformMatchingShapes` pairs by shape, without keys.
+  `TransformMatchingShapes` pairs by shape, without keys. Which glyph goes
+  where is decided when it is built; the glyphs are copied when it BEGINS
+  (inside a `Succession`, after whatever moved them).
 - Numbers: `DecimalNumber(x, num_decimal_places=2, unit=None,
   include_sign=False, edge_to_fix=LEFT)` with `d.set_value(y)` (the left edge
   stays; `edge_to_fix=ORIGIN` re-centres), `Integer(n)`,
@@ -244,10 +246,10 @@ readout = DecimalNumber(3.14159, num_decimal_places=3, size=0.6)
 - `self.play(*anims, run_time=…, rate_func=…, lag_ratio=…)` writes each dial
   it is given into EVERY animation (GL's `update_rate_info`, with `is not
   None`, so a 0 counts); `AnimationGroup(a, b, run_time=T)` is the form that
-  SHARES T. A `lag_ratio` written into a group re-times its animations as
-  if it had been given to it (GL and CE ignore it); a `rate_func` written
-  into a group does nothing (GL's too). `self.wait(t, stop_condition=…)`,
-  `self.wait_until(cond,
+  SHARES T. A `lag_ratio` written into a group (or a `TransformMatchingTex`)
+  re-times its animations as if it had been given to it (GL and CE ignore
+  it); a `rate_func` written into a group does nothing (GL's too).
+  `self.wait(t, stop_condition=…)`, `self.wait_until(cond,
   max_time=60)`. `play` adds the animation's mobject for you; adding it first
   only makes it visible BEFORE it is created.
 - `.animate` is ManimGL's builder, EAGER: touching `m.animate`
