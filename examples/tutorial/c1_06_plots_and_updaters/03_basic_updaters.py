@@ -15,7 +15,9 @@ The three companions:
     ValueTracker(x)     a mobject with no points whose state is one number.
                         Animatable, so `vt.animate.set_value(10)` works.
     DecimalNumber(x)    that number as glyphs; `set_value` rebuilds them
-                        and RE-CENTRES, so 9.9 → 10.0 does not jump sideways.
+                        and keeps the LEFT edge where it was
+                        (`edge_to_fix=LEFT`; `ORIGIN` would re-centre), so a
+                        sign or a new digit grows to the right.
     always_redraw(f)    `f()` builds a mobject from scratch every frame and
                         the result is adopted with `become` — so the scene,
                         the compositor and any group keep the SAME identity.
