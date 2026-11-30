@@ -85,9 +85,13 @@ entero ni vacío.
 La API `render_from(cls, out, label, scene_path=…)` conserva dentro de un
 proceso un snapshot de la geometría: con uno válido salta el prefijo
 (`scene.skipped_prefix`); sin él rinde el vídeo ENTERO y toma el snapshot para
-la llamada siguiente. Los snapshots guardan el estado de los mobjects, no el
-interno de los updaters con estado; para esos, repetir desde cero es el camino
-fiable. La clave de validez es el SHA-256 del texto del fichero antes de la
+la llamada siguiente. Un prefijo saltado no dibuja nada y lleva cada animación
+a su final, pero los updaters siguen recibiendo el `dt` de cada frame (como en
+ManimGL), así que un reloj guardado en un closure o un mobject que solo tiene
+una capa no se atrasa. Los snapshots guardan el estado de los mobjects raíz, no
+el interno de los updaters; un updater cuyo estado sigue los frames intermedios
+de una animación (la estela de un punto que se mueve) es el caso en que repetir
+desde cero es el camino fiable. La clave de validez es el SHA-256 del texto del fichero antes de la
 línea del marcador, un marcador escrito dos veces en un fichero nunca es
 válido, y los snapshots van por escena (`Intro --from act2` con la etiqueta de
 `Main` no alcanza nada y en la CLI es error).

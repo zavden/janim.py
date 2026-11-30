@@ -86,8 +86,12 @@ not a full or empty video.
 The `render_from(cls, out, label, scene_path=…)` API retains a geometry
 snapshot within a process: a valid one skips the prefix
 (`scene.skipped_prefix`); without it, the WHOLE video is rendered and a
-snapshot is taken for the next call. Snapshots store mobject state, not the
-internal state of stateful updaters; for those, replaying from zero is the
+snapshot is taken for the next call. A skipped prefix draws nothing and
+jumps each animation to its end, but updaters still get every frame's `dt`
+(as in ManimGL), so a clock kept in a closure or a mobject that only a layer
+holds keeps time. Snapshots store the roots' mobject state, not the internal
+state of updaters; an updater whose state follows an animation's middle
+frames (a trail of a moving dot) is the case where replaying from zero is the
 reliable route. The validity key is the SHA-256 of the file text before
 the marker line; a marker written twice in a file is never valid, and
 snapshots are per scene (`Intro --from act2` using `Main`'s label reaches

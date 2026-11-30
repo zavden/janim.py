@@ -569,8 +569,11 @@ class Scene:
             self._show_companions(animation)
             if self.skipping:
                 animation.finish()
-                self.t += count / self.fps
-                self.frames += count
+                # Nothing is interpolated or drawn, but updaters still get every skipped
+                # frame's dt, as in ManimGL: the snapshot restores the roots, not a clock
+                # kept in a closure nor what only a layer holds.
+                for _ in range(count):
+                    self._advance(1 / self.fps, draw=False)
             else:
                 self.last_alphas = [(index + 0.5) / count for index in range(count)]
                 for index, alpha in enumerate(self.last_alphas, 1):
@@ -592,10 +595,6 @@ class Scene:
         count = max(1, round(duration * self.fps))
         self.anim_index += 1
         self.anim_starts.append(self.frames + 1)
-        if self.skipping and stop_condition is None:
-            self.t += count / self.fps
-            self.frames += count
-            return self
         self._active_play = True
         try:
             for index in range(1, count + 1):
@@ -833,9 +832,12 @@ def render_segment(scene_class, output, *, frames, fps=30, resolution=(1280, 720
 def render_from(scene_class, output, label, *, scene_path="", scene_name=None, fps=30, resolution=(1280, 720), simulate_prefix=False, **kwargs):
     """Render the part of the scene after checkpoint `label`; return the Scene.
 
-    With a valid snapshot in this process the prefix is skipped outright (no
-    updaters, no frames). Without one, by default the scene runs
-    in FULL and re-takes the snapshot, so the next call is fast. With
+    With a valid snapshot in this process the prefix is skipped: animations
+    jump to their end and nothing is drawn, while updaters still get every
+    frame's dt (a clock kept in a closure, or a mobject only a layer holds,
+    keeps time); the snapshot then restores the roots. Without one, by
+    default the scene runs in FULL and re-takes the snapshot, so the next
+    call is fast. With
     `simulate_prefix=True` (the CLI: no snapshot outlives a
     call) the prefix is simulated and not drawn, the output starts at the
     marker, and a marker the scene never reaches is an error rather than an

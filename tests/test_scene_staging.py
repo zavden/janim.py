@@ -15,6 +15,9 @@ Run it directly (`python tests/test_scene_staging.py`) or with pytest.
   point), for the length of the animation. What the scene adds is still drawn
   only when a layer holds it, and a scene that files its additions in layers
   itself (the series' `LessonScene`) is left alone: nothing is drawn twice.
+- While a snapshot skips the prefix (`render_from` in one process), updaters
+  were not run at all; they now get the `dt` of every skipped frame, as in
+  ManimGL, so a clock kept in a closure is not left behind.
 
 No GPU: the scenes are driven directly with `capture_t` far ahead, so no frame
 is ever drawn.
@@ -302,6 +305,38 @@ def test_without_a_composition_nothing_changes():
     scene.frame_hook = lambda s: seen.append(len(s.mobjects))
     scene.play(Circumscribe(target), run_time=0.4)
     assert set(seen) == {3} and scene.mobjects == [scene.frame, target]
+
+
+# ---- a skipped prefix ---------------------------------------------------------------------------
+
+
+class Clocks(Scene):
+    """A clock kept in a closure and a dot only a layer holds, both driven by dt, across a checkpoint."""
+
+    def construct(self):
+        self.clock = [0.0]
+        self.seen = []
+        self.dot = Square(side_length=0.2).shift(LEFT * 3)
+        self.dot.add_updater(lambda mob, dt: mob.shift(RIGHT * dt))
+        ticker = Square().set_opacity(0)
+        ticker.add_updater(lambda mob, dt: self.clock.__setitem__(0, self.clock[0] + dt))
+        self.add(ticker)
+        self.use_composition(Composition(Layer(self.dot)))
+        self.play(FadeIn(Circle()), run_time=0.5)
+        self.wait(0.7)
+        self.checkpoint("after")
+        self.frame_hook = lambda s: self.seen.append((self.clock[0], float(self.dot.get_center()[0])))
+        self.wait(0.3)
+
+
+def test_a_skipped_prefix_still_ticks_the_updaters():
+    full = _scene(Clocks)
+    full.run()
+    skipped = _scene(Clocks)
+    skipped.skipping, skipped.skip_until = True, "after"     # what render_from does with a valid snapshot
+    skipped.run()
+    assert skipped.frames == full.frames and len(skipped.seen) == len(full.seen) == 3
+    assert np.allclose(skipped.seen, full.seen, rtol=0, atol=1e-12), f"skipped {skipped.seen} != full {full.seen}"
 
 
 
