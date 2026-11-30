@@ -351,8 +351,9 @@ readout = DecimalNumber(3.14159, num_decimal_places=3, size=0.6)
   handed `dt` too: `lambda m, n=n: …` (a captured value, as scenes written for
   the published ManimGL 1.7.2 do) receives `dt` in `n` — capture with a
   closure or `functools.partial` instead. Registration calls it once with
-  `dt = 0`, so an integrator must guard with `if dt > 0`; `dt` is exactly
-  `1/fps` on every frame (a scene that accumulates it up to the exact edge of
+  `dt = 0` (a `janim.ode` `step` by 0 does nothing; guard with `if dt > 0`
+  what must not act before the clock moves); `dt` is exactly `1/fps` on
+  every frame (a scene that accumulates it up to the exact edge of
   its data steps over it: 300 × 0.1 is 30.000000000000156).
   `remove_updater(f)`, `suspend_updating()`/`resume_updating()`; GL's sugar
   `m.always.next_to(other, UP)` repeats the call every frame, and
@@ -648,7 +649,8 @@ ForwardDiff (`from janim import *` brings `ODEProblem`, `Tsit5`, `init`,
 
 - `ODEProblem(f, u0, tspan)` with `f(du, u, p, t)` writing `du` IN PLACE;
   `integ = init(problem, Tsit5(), reltol=…, abstol=…)`; `step(integ, dt, True)`
-  lands on `t + dt` exactly (`integ.u`, `integ.t`); `solve(problem, Tsit5(),
+  lands on `t + dt` exactly (`integ.u`, `integ.t`); a `step` by 0 is a no-op
+  (Julia's `step!` would abort the integrator); `solve(problem, Tsit5(),
   saveat=…)` gives `.t`, `.u` through Tsit5's dense interpolant.
 - `from janim.ode.dual import gradient, abs2, dual_sum`: `gradient(f, x)`
   differentiates code written with `+ − × ÷`, `abs2` and `dual_sum`, chunked

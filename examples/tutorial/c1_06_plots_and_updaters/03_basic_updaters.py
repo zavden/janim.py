@@ -7,7 +7,8 @@ An updater is a function the scene calls once per frame:
 
 Which one you get is decided by ARITY: the engine asks whether the function
 takes a second argument. Registration calls it once with dt = 0, which is why
-an integrator inside an updater must guard with `if dt > 0` (course 2).
+an updater that must not act before the clock moves guards with `if dt > 0`
+(course 2).
 
 The three companions:
 

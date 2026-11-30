@@ -54,6 +54,10 @@ reference build (code_llvm and code_native, Julia 1.12.6), not only the source:
 Julia's `init` saves every accepted step into `integrator.sol`; `init` here
 keeps no solution (nothing reads it and the numbers do not depend on
 it). `solve` saves exactly as Julia's `solve` does.
+
+One departure on purpose: `step` by a dt that does not move t is a no-op,
+where Julia's step! leaves a tstop at the current t that aborts the
+integrator (see `step`). Every step that moves t is Julia's, bit for bit.
 """
 
 import heapq
@@ -1079,11 +1083,21 @@ def step(integrator, dt, stop_at_tdt=False):
     """SciMLBase.step!(integ, dt, stop_at_tdt): accepted steps until t + dt.
 
     With `stop_at_tdt` the last step lands exactly on t + dt (a tstop).
+
+    A dt that does not move t (0, which an updater receives on its
+    registration call) does nothing. Julia's step! adds a tstop at the
+    current t there, and the next step! cuts dt to 0 to reach it: before
+    the first accepted step that aborts the integrator for good
+    (DtLessThanMin), later it inserts a zero-length step that changes the
+    rest of the run. Measured on SciMLBase 3.41.0 / OrdinaryDiffEqTsit5
+    2.1.2 (2026-11-30); a bug of the reference, not ported.
     """
     dt = float(dt)
     if dt * integrator.tdir < 0:
         raise ValueError("Cannot step backward.")
     next_t = integrator.t + dt
+    if next_t == integrator.t:
+        return
     if stop_at_tdt:
         add_tstop(integrator, next_t)
     while integrator.t * integrator.tdir < next_t * integrator.tdir:
