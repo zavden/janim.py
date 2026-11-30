@@ -13,7 +13,7 @@ from .colorspace import color_gradient, color_to_rgba, rgb_to_hex
 from .layout import LayoutMixin
 from .paths import PathMixin
 from .states import StateMixin
-from .transforms import TransformMixin
+from .transforms import TransformMixin, point_rows
 
 
 JOINT_TYPES = ("no_joint", "auto", "bevel", "miter")
@@ -338,7 +338,7 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         return self.note_changed_data()
 
     def append_points(self, points):
-        points = np.asarray(points, dtype=np.float32).reshape(-1, 3)
+        points = point_rows(points)
         return self.set_points(np.concatenate((self.points, points)))
 
     def clear_points(self):

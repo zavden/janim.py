@@ -20,7 +20,7 @@ from .bezier import (
     quadratic_point,
     smooth_quadratic_handles,
 )
-from .transforms import point3
+from .transforms import point3, point_rows
 
 
 class PathMixin:
@@ -39,8 +39,8 @@ class PathMixin:
         return super().set_points(points)
 
     def set_anchors_and_handles(self, anchors, handles):
-        anchors = np.asarray(anchors, dtype=np.float32).reshape(-1, 3)
-        handles = np.asarray(handles, dtype=np.float32).reshape(-1, 3)
+        anchors = point_rows(anchors)
+        handles = point_rows(handles)
         if not len(anchors):
             return self.clear_points()
         if len(anchors) != len(handles) + 1:
@@ -50,7 +50,7 @@ class PathMixin:
         return self.set_points(points)
 
     def set_points_as_corners(self, corners):
-        anchors = np.asarray(corners, dtype=np.float32).reshape(-1, 3)
+        anchors = point_rows(corners)
         handles = (anchors[:-1] + anchors[1:]) / np.float32(2)
         return self.set_anchors_and_handles(anchors, handles)
 
@@ -95,7 +95,7 @@ class PathMixin:
         return self
 
     def add_subpath(self, points):
-        points = np.asarray(points, dtype=np.float32).reshape(-1, 3)
+        points = point_rows(points)
         if not len(points):
             return self
         if not self.has_points():

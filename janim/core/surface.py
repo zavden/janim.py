@@ -20,7 +20,7 @@ from .algebra import apply_matrix_rows, compass_directions, norm, rotation_matri
 from .colorspace import color_to_rgba
 from .mobject import Group, Mobject, VGroup, VMobject
 from .shapes import Polygon, Square
-from .transforms import point3
+from .transforms import point3, point_rows
 
 SURFACE_SHADING = (0.3, 0.2, 0.4)
 
@@ -278,7 +278,7 @@ class Surface(Mobject):
     # ── points, copies and interpolation ─────────────────────────────────
     def set_points(self, points):
         """Same count only: the nudged vertices ride along with their offsets."""
-        points = np.asarray(points, dtype=np.float32).reshape(-1, 3)
+        points = point_rows(points)
         if len(points) != len(self.points):
             raise ValueError(
                 f"set_points(Surface): {len(points)} points for a mesh of {len(self.points)} "

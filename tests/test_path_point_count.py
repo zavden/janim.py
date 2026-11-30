@@ -17,7 +17,7 @@ import sys
 
 import numpy as np
 
-from janim import DotCloud, Line, Square, VMobject, WHITE, RIGHT
+from janim import DotCloud, Line, Sphere, Square, VMobject, WHITE, RIGHT
 from janim.animation.creation import arc_length_table
 from janim.backend.expanded import DEFER, expanded_data
 
@@ -54,6 +54,34 @@ def test_odd_and_empty_counts_are_accepted():
     assert len(Line().append_points([(2, 1, 0), (3, 0, 0)]).points) == 5
     # a point cloud is not a path: any count
     assert len(DotCloud(np.zeros((4, 3), dtype=np.float32)).points) == 4
+
+
+def test_rows_of_two_are_refused_not_reshaped():
+    """Rows that are not (x, y, z) are refused by the entries that used to reshape them in
+    silence: three 2-D corners (0, 0), (1, 0), (1, 1) became two points (0, 0, 1), (0, 1, 1),
+    a line nobody drew, as a DotCloud's (n, 2) array did (f09). A flat list of coordinates,
+    one bare point and rows of whole points still go."""
+    xy = np.array([(0, 0), (1, 0), (1, 1)], dtype=np.float32)
+    mesh = Sphere(resolution=(3, 2))
+    assert len(mesh.points) % 2 == 0
+    for name, call in (
+        ("set_points_as_corners", lambda: VMobject().set_points_as_corners(xy)),
+        ("append_points", lambda: Line().append_points(xy)),
+        ("add_subpath", lambda: Line().add_subpath(np.zeros((6, 2)))),
+        ("set_anchors_and_handles", lambda: VMobject().set_anchors_and_handles(xy, np.zeros((3, 1)))),
+        ("Surface.set_points", lambda: mesh.set_points(np.zeros((3 * len(mesh.points) // 2, 2)))),
+    ):
+        try:
+            call()
+        except ValueError as error:
+            assert "(x, y, z)" in str(error), (name, str(error))
+        else:
+            raise AssertionError(f"{name}: rows of two were reshaped into points")
+    corners = VMobject().set_points_as_corners([0, 0, 0, 1, 0, 0, 1, 1, 0])
+    assert np.array_equal(corners.points[[0, 2, 4]], [(0, 0, 0), (1, 0, 0), (1, 1, 0)])
+    assert len(Line().append_points([(2, 0, 0), (3, 0, 0)]).points) == 5
+    pairs = np.array([(0, 0, 0, 1, 0, 0), (1, 1, 0, 0, 1, 0)], dtype=np.float32)
+    assert len(VMobject().set_points_as_corners(pairs).points) == 7, "rows of two whole points"
 
 
 def test_an_even_count_written_past_set_points_names_the_mobject_at_draw():

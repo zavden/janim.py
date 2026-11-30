@@ -15,6 +15,19 @@ def point3(value):
     return result
 
 
+def point_rows(points):
+    """Points as an (n, 3) float32 array: rows of (x, y, z), one bare point, a flat list of
+    coordinates or none. Rows of another width are refused: an (n, 2) array of 2-D points
+    used to be reshaped into 2n / 3 points that were never there."""
+    points = np.asarray(points, dtype=np.float32)
+    if points.size and (points.shape[-1] if points.ndim > 1 else points.size) % 3:
+        raise ValueError(
+            f"points are rows of (x, y, z), got an array of shape {points.shape}; "
+            "give 2-D points a z first: np.column_stack((xy, np.zeros(len(xy))))",
+        )
+    return points.reshape(-1, 3)
+
+
 class TransformMixin:
     _transform_bbox = True
 
