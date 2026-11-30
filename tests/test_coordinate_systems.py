@@ -51,6 +51,38 @@ def test_riemann_rectangles_follow_the_sign_on_moved_axes():
         assert np.isclose(float(rect.get_left()[0]), float(ax.c2p(x0, 0.0)[0]), atol=1e-5)
 
 
+# ------------------------------------------------------------- update_graph
+
+
+def _x_span(ax, graph):
+    return ax.p2c(graph.points[0])[0], ax.p2c(graph.points[-1])[0]
+
+
+def test_update_graph_keeps_the_graph_domain():
+    ax = Axes((-5.0, 5.0, 1.0), (-1.0, 20.0, 1.0), width=10.0, height=6.0)
+    graph = ax.plot(lambda x: x * x, x_range=(1.0, 4.0))
+    ax.update_graph(graph, lambda x: 0.5 * x * x)
+    assert np.allclose(_x_span(ax, graph), (1.0, 4.0), atol=1e-6), _x_span(ax, graph)
+    assert np.isclose(ax.p2c(graph.points[-1])[1], 8.0, atol=1e-5)
+    # the old workaround (x_range=g.x_range) gives the same points, bit for bit
+    other = ax.plot(lambda x: x * x, x_range=(1.0, 4.0))
+    ax.update_graph(other, lambda x: 0.5 * x * x, x_range=other.x_range)
+    assert np.array_equal(graph.points, other.points)
+
+
+def test_update_graph_without_a_domain_or_with_one_given():
+    ax = Axes((-5.0, 5.0, 1.0), (-1.0, 20.0, 1.0), width=10.0, height=6.0)
+    graph = ax.plot(lambda x: x * x, x_range=(1.0, 4.0))
+    ax.update_graph(graph, lambda x: x, x_range=(-2.0, 3.0))
+    assert np.allclose(_x_span(ax, graph), (-2.0, 3.0), atol=1e-6)
+    # a hand-made path has no domain: it is laid over the whole axis, as before
+    from janim import VMobject
+
+    bare = VMobject().set_points_as_corners([ax.c2p(x, 0.0) for x in (0.0, 1.0, 2.0)])
+    ax.update_graph(bare, lambda x: 1.0)
+    assert np.allclose(_x_span(ax, bare), (-5.0, 5.0), atol=1e-6)
+
+
 def main():
     failures = 0
     for name, test in sorted(globals().items()):

@@ -338,6 +338,9 @@ class Axes(CoordinateObject):
         return label.move_to(anchor + np.float32(buff) * point3(direction))
 
     def update_graph(self, graph, function, x_range=None, n=100):
+        if x_range is None:
+            # the graph's own domain (plot records it); the whole axis only for a graph without one
+            x_range = getattr(graph, "x_range", None)
         first, last = (self.x_axis.x_min, self.x_axis.x_max) if x_range is None else map(float, x_range[:2])
         if len(graph.points) < 3:
             raise ValueError("build the graph with plot before updating it")

@@ -360,7 +360,8 @@ move = t.animate(rate_func=smooth).set_value(2.0)
 - `ax.c2p(x, y)` / `ax.p2c(point)`, `ax.plot(f, x_range=(a, b[, step]),
   n=100, color=…, stroke_width=4.0, discontinuities=[…])` (a cut makes two
   subpaths instead of a vertical jump), `ax.update_graph(graph, f)`
-  (re-samples IN PLACE), `ax.get_area(f_or_graph, x0, x1, opacity=0.35)`
+  (re-samples IN PLACE, over the graph's own `x_range`),
+  `ax.get_area(f_or_graph, x0, x1, opacity=0.35)`
   (the EXACT polygon under the curve), `ax.get_graph_label(graph, "text",
   x=…, direction=UR)`, `ax.get_v_line(x, y)`, `ax.get_h_line(x, y)`,
   `ax.get_parametric_curve(f)`, `ax.x_axis`, `ax.x_range`.
