@@ -52,7 +52,9 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   takes its pixels (it simulates AND draws, so it opens the device);
   `describe(self)` inside `construct` needs none.
 - `render_frame_motion(Demo, t, n=8, shutter=0.5)` → the motion-blurred still:
-  n sub-exposures averaged in linear light.
+  n sub-exposures over `shutter / fps` centred on the frame at t (the first
+  whose clock reaches t), from ONE run on the scene's clock (dt split at the
+  exposures, the animation sampled at each), averaged in linear light.
 - `bin/janim frame scene.py K out.png` re-simulates from t = 0 on every call
   (no daemon, no frame cache): a late frame costs its whole prefix. For many
   frames of a long scene, render the mp4 once and cut them out with

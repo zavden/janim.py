@@ -175,6 +175,7 @@ class Scene:
     samples = 0
     default_frame_orientation = None
     always_depth_test = False
+    _exposure = None  # render_frame_motion's sub-exposures, when it runs the scene
 
     def __init__(
         self,
@@ -506,7 +507,7 @@ class Scene:
             self.cg.draw(self.composition, self.camera, flip_y=True, frame=self.frames)
         self.frames_drawn += 1
 
-    def _advance(self, dt, *, draw=True):
+    def _advance(self, dt, *, draw=True, timeline=None):
         before = self.t
         self.t += dt
         self.frames += 1
@@ -517,7 +518,10 @@ class Scene:
             and (self.frame_range is None or self.frames in self.frame_range)
             and (self.anim_range is None or self.anim_index in self.anim_range)
         )
-        self.update_mobjects(dt)
+        if self._exposure is not None and draw:
+            self._expose(before, dt, timeline)
+        else:
+            self.update_mobjects(dt)
         if selected:
             self._draw_frame()
             if self.pipeline is not None:
@@ -529,6 +533,40 @@ class Scene:
                 self._present_frame()
         if self.frame_hook is not None:
             self.frame_hook(self)
+
+    def _expose(self, before, dt, timeline):
+        """Draw the sub-exposures of `render_frame_motion` that fall in this frame.
+
+        Frame j covers the frame positions (j - 1, j]; an exposure at j + u (u <= 0)
+        shows the scene u / fps seconds before the frame: the updaters advanced to
+        that instant (dt reaches them in pieces) and the playing animation sampled
+        that much earlier. The frame then ends in the state a plain advance leaves.
+        """
+        exposure = self._exposure
+        end = self.t
+        animation = None
+        if timeline is not None:
+            animation, alpha, count = timeline
+        elapsed = 0.0
+        offset = None
+        while exposure.next < len(exposure.positions) and exposure.positions[exposure.next] <= self.frames:
+            offset = (exposure.positions[exposure.next] - self.frames) / self.fps
+            instant = max(dt + offset, 0.0)
+            if animation is not None:
+                animation.interpolate(min(max(alpha + offset * self.fps / count, 0.0), 1.0))
+            self.t = before + instant
+            self.update_mobjects(instant - elapsed)
+            elapsed = instant
+            self._draw_frame()
+            exposure.add(self.rv.read())
+            exposure.next += 1
+        self.t = end
+        if offset is None:
+            self.update_mobjects(dt)
+        elif offset < 0:
+            if animation is not None:
+                animation.interpolate(alpha)
+            self.update_mobjects(dt - elapsed)
 
     def _present_frame(self):
         """Show the target on the preview window; without an output, pace the fixed clock."""
@@ -578,7 +616,7 @@ class Scene:
                 self.last_alphas = [(index + 0.5) / count for index in range(count)]
                 for index, alpha in enumerate(self.last_alphas, 1):
                     animation.interpolate(alpha)
-                    self._advance(1 / self.fps)
+                    self._advance(1 / self.fps, timeline=(animation, alpha, count))
                     self._progress(type(animation).__name__, index, count)
                 animation.finish()
             animation.clean_up_from_scene(self)
@@ -795,22 +833,65 @@ def render_frame(subject, t=None, *, fps=30, resolution=(854, 480), png=None, tr
     return scene._run(capture)
 
 
+class _Exposure:
+    """The sub-exposures `render_frame_motion` asks of one run: where they fall (in frames)
+    and their sum in linear light."""
+
+    def __init__(self, positions, width, height):
+        from janim.core.colorspace import srgb_to_linear
+
+        self.positions = sorted(positions)
+        self.next = 0
+        self.total = np.zeros((height, width, 3), dtype=np.float64)
+        # srgb_to_linear of every 8-bit value: the same numbers as applying it per pixel
+        self.to_linear = np.array([srgb_to_linear(value / 255) for value in range(256)], dtype=np.float64)
+
+    def add(self, frame):
+        self.total += self.to_linear[frame]
+
+
 def render_frame_motion(scene_class, t, *, n=8, shutter=0.5, fps=30, resolution=(854, 480), png=None, **kwargs):
-    """Render one frame with motion blur: `n` sub-exposures across `shutter / fps` around `t`, averaged in linear light."""
-    from janim.core.colorspace import linear_to_srgb, srgb_to_linear
+    """Render one frame with motion blur: `n` sub-exposures spread evenly over `shutter / fps`
+    seconds, centred on the frame at `t` (the first whose clock reaches `t`), averaged in
+    linear light.
+
+    The scene runs ONCE on its own clock. Inside the shutter the updaters advance in pieces
+    (dt is split at the exposures) and the playing animation is sampled at each instant, so
+    every exposure is a different moment; `n=1` is that frame as `render_frame` draws it. A
+    shutter wider than a frame (`shutter > 1`) reaches into the neighbouring frames;
+    exposures past the end of the scene show its last state.
+    """
+    from janim.core.colorspace import linear_to_srgb
 
     if n < 1:
         raise ValueError("render_frame_motion needs at least one exposure")
-    dtf = shutter / fps
+    n = operator.index(n)
+    shutter = float(shutter)
+    if not math.isfinite(shutter) or shutter < 0:
+        raise ValueError(f"shutter must be finite and nonnegative, got {shutter}")
     width, height = dimensions(*resolution)
-    accumulator = np.zeros((height, width, 3), dtype=np.float64)
-    to_linear = np.vectorize(srgb_to_linear, otypes=[np.float64])
+    scene = scene_class(fps=fps, resolution=resolution, samples=kwargs.pop("samples", 0), progress=False, **kwargs)
+    capture_t = max(float(t), 0.5 / scene.fps)
+    if math.isinf(capture_t):
+        positions = [math.inf] * n
+    else:
+        # the frame at t: the first whose clock reaches it (to 1e-12, as render_frame tests)
+        frame = max(math.ceil((capture_t - 1e-12) * scene.fps), 1)
+        positions = [frame + shutter * ((k + 0.5) / n - 0.5) for k in range(n)]
+    exposure = _Exposure(positions, width, height)
+    scene._exposure = exposure
+    scene.capture_t = math.inf  # no plain frame is drawn
+
+    def finish(scene):
+        while exposure.next < len(exposure.positions):
+            scene._draw_frame()
+            exposure.add(scene.rv.read())
+            exposure.next += 1
+        return exposure.total
+
+    total = scene._run(finish)
     to_srgb = np.vectorize(linear_to_srgb, otypes=[np.float64])
-    for k in range(n):
-        tk = t - dtf / 2 + dtf * (k + 0.5) / n
-        frame = render_frame(scene_class, max(tk, 1e-3), fps=fps, resolution=resolution, **kwargs)
-        accumulator += to_linear(frame.astype(np.float64) / 255)
-    image = np.clip(np.rint(255 * to_srgb(accumulator / n)), 0, 255).astype(np.uint8)
+    image = np.clip(np.rint(255 * to_srgb(total / n)), 0, 255).astype(np.uint8)
     if png is not None:
         save_png(png, image)
     return image

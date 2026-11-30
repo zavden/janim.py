@@ -8,7 +8,7 @@ motion blur dentro del bucle de render (`Scene` no tiene un kwarg
 `motion_blur`), así que el vídeo sale con exposiciones simples. La foto fija
 que hay es `render_frame_motion` (ver
 `examples/tutorial/c3_05_motion_blur/04_render_frame_motion.py` y el README de
-esta carpeta: promedia como mucho dos frames distintos).
+esta carpeta).
 
 «JANIM» va en la tipografía Fredoka Expanded, que tiene que estar instalada
 (fontconfig la encuentra por su nombre de familia); el rótulo de abajo

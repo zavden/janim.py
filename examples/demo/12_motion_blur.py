@@ -7,7 +7,7 @@ along its actual trajectory. Janim does not apply that motion blur inside
 the render loop (`Scene` has no `motion_blur` kwarg), so video uses single
 exposures. The available still-image function is `render_frame_motion`
 (see `examples/tutorial/c3_05_motion_blur/04_render_frame_motion.py` and
-this folder's README: it averages at most two distinct frames).
+this folder's README).
 
 “JANIM” uses the Fredoka Expanded typeface, which must be installed
 (fontconfig finds it by its family name); the bottom caption describes

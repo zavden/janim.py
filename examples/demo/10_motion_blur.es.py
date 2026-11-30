@@ -12,10 +12,10 @@ Janim no hace ese motion blur dentro del bucle de render: `Scene` no tiene
 un kwarg `motion_blur` (y el CLI rechaza `--motion-blur` por su nombre), así
 que el vídeo sale con exposiciones simples. Lo que hay es la foto fija
 `render_frame_motion(MotionBlur, t, n=8, shutter=0.5)` (ver
-`examples/tutorial/c3_05_motion_blur/04_render_frame_motion.py`), con su
-límite: coge el frame que contiene cada sub-exposición, y como la ventana del
-obturador (`shutter / fps`) es más corta que un frame, promedia como mucho DOS
-frames distintos — dos copias, no una estela (ver el README de esta carpeta).
+`examples/tutorial/c3_05_motion_blur/04_render_frame_motion.py`): una sola
+pasada de la escena, el dt del frame partido en las sub-exposiciones y la
+animación muestreada en cada una, promediadas en luz lineal (ver el README de
+esta carpeta).
 
 Tres cosas en un mismo plano: un título que entra a látigo, una rueda que
 acelera, cuatro partículas en órbita, y al final un barrido de cámara. El

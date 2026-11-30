@@ -98,17 +98,13 @@ su Bloom y el `feather = 0.7` de la máscara del reflejo (63 px de σ).
 - **El motion blur en el bucle de render no existe** (04, 10, 12). `Scene`
   no tiene un kwarg `motion_blur` y el CLI rechaza `--motion-blur` por su
   nombre (exit 2). Las escenas se renderizan sin él; la animación es la misma.
-- **`render_frame_motion` no enseña un motion blur de verdad**: renderiza el
-  frame que contiene cada sub-exposición, y como la ventana del obturador
-  (`shutter / fps`) es más corta que un frame, promedia como mucho DOS frames
-  distintos — dos copias, no una estela. Medido en la 10 a t = 4 s:
-  `render_frame_motion(MotionBlur, 4.0, n=8, shutter=0.5, fps=30)` da cada
-  partícula dos veces. Para muestrear de verdad el obturador de 180° de
-  30 fps hay que darle un reloj más fino y abrir el obturador en proporción:
-  `render_frame_motion(MotionBlur, 4.0, n=8, shutter=4.0, fps=240)` reparte
-  las ocho sub-exposiciones en cuatro frames de 1/240 s y sale una estela.
-  Solo vale para escenas cuyo estado es función del tiempo (la 10, la 12): un
-  integrador que avanza con `dt` (02, 04) simula OTRA cosa a otros fps.
+- **`render_frame_motion` es la foto fija emborronada**: una sola pasada de
+  la escena con su propio reloj; dentro del obturador (`shutter / fps`) el
+  dt del frame se parte en las n sub-exposiciones y la animación se muestrea
+  en cada una, así que
+  `render_frame_motion(MotionBlur, 4.0, n=8, shutter=0.5, fps=30)` da una
+  estela de ocho exposiciones. Un integrador que avanza con `dt` (02, 04)
+  se subdivide dentro del obturador: su trayectoria cambia.
 - **Detalles numéricos de Python** que las escenas cuidan para que los
   fotogramas salgan siempre iguales: `sin`/`cos` de
   `janim.math` (no los de `math`, que difieren en el último bit

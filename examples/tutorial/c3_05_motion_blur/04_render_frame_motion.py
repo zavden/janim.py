@@ -11,12 +11,15 @@ It is the honest way to CHECK a blurred render before committing to it, and
 it is what this tutorial's runner uses when a lesson declares
 `PREVIEW_MOTION` — an instantaneous frame simply cannot show the subject.
 
-The sampling is symmetric about `t` (`t − dtf/2 + dtf(k+½)/n`), the same
-midpoint rule the animation timeline uses, so the average is centred rather
-than lagging half a shutter behind.
+The sampling is symmetric about the frame at `t` (n instants spread over
+`shutter / fps`, `(k+½)/n` of the way across), the same midpoint rule the
+animation timeline uses, so the average is centred rather than lagging half
+a shutter behind; `n=1` IS that frame.
 
-Cost: n full renders. At n = 8 that is 8× one frame — which is nothing for a
-still and is exactly why you check a still first.
+Cost: one run of the scene, n draws. Inside the shutter the scene's dt is
+split at the exposures and the animation is sampled at each instant, so
+every exposure is its own moment — which is cheap for a still and is
+exactly why you check a still first.
 
     python examples/tutorial/c3_05_motion_blur/04_render_frame_motion.py
 """

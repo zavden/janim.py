@@ -11,10 +11,9 @@ Janim does not apply that motion blur inside the render loop: `Scene`
 has no `motion_blur` kwarg (and the CLI rejects `--motion-blur` by name),
 so video uses single exposures. What exists is the still image
 `render_frame_motion(MotionBlur, t, n=8, shutter=0.5)` (see
-`examples/tutorial/c3_05_motion_blur/04_render_frame_motion.py`), with its
-limitation: it takes the frame containing each sub-exposure, and because
-the shutter window (`shutter / fps`) is shorter than a frame, it averages
-at most TWO distinct frames — two copies, not a trail (see this folder's README).
+`examples/tutorial/c3_05_motion_blur/04_render_frame_motion.py`): one run
+of the scene, the frame's dt split at the sub-exposures and the animation
+sampled at each, averaged in linear light (see this folder's README).
 
 Three things in one shot: a title whipping in, an accelerating wheel,
 four orbiting particles, and finally a camera sweep. The bottom caption

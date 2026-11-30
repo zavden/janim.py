@@ -99,19 +99,12 @@ reflection mask's `feather = 0.7` (63 px of σ).
   `Scene` has no `motion_blur` kwarg, and the CLI rejects
   `--motion-blur` by name (exit 2). Scenes render without it;
   the animation is the same.
-- **`render_frame_motion` does not show true motion blur**: it renders
-  the frame containing each sub-exposure, and because the shutter
-  window (`shutter / fps`) is shorter than a frame, it averages at most
-  TWO distinct frames — two copies, not a trail. Measured in demo 10
-  at t = 4 s:
-  `render_frame_motion(MotionBlur, 4.0, n=8, shutter=0.5, fps=30)`
-  shows each particle twice. To truly sample a 180° shutter at 30 fps,
-  supply a finer clock and open the shutter proportionally:
-  `render_frame_motion(MotionBlur, 4.0, n=8, shutter=4.0, fps=240)`
-  distributes the eight sub-exposures over four 1/240 s frames and
-  produces a trail. This only applies to scenes whose state is a
-  function of time (10, 12): an integrator advancing with `dt` (02, 04)
-  simulates SOMETHING ELSE at a different fps.
+- **`render_frame_motion` is the blurred still**: one run of the scene
+  on its own clock; inside the shutter (`shutter / fps`) the frame's dt
+  is split at the n sub-exposures and the animation is sampled at each,
+  so `render_frame_motion(MotionBlur, 4.0, n=8, shutter=0.5, fps=30)`
+  shows a trail of eight exposures. An integrator advancing with `dt`
+  (02, 04) is sub-stepped inside the shutter: its trajectory changes.
 - **Python numerical details** handled carefully so frames always match:
   `sin`/`cos` from `janim.math` (not `math`, which differs in the
   last bit for ~3% of inputs); ranges from `janim.math`
