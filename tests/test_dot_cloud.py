@@ -175,6 +175,20 @@ def test_get_color_reads_the_first_point():
     assert Square().match_color(cloud).get_fill_color() == "#FF0000"
 
 
+def test_a_cloud_answers_that_it_has_no_stroke():
+    """A cloud has no outline, and its stroke getters say so (width 0, opacity 0, its own
+    colour) instead of raising IndexError on a cloud with points (they read the empty
+    stroke_rgba of a vector shape). So match_style(cloud) works: the fill takes the cloud's
+    colour, the outline goes, even for a shape with as many points as the cloud."""
+    cloud = _line_cloud(9, color=YELLOW)
+    cloud.rgba[0, :3] = (1.0, 0.0, 0.0)
+    assert (cloud.get_stroke_width(), cloud.get_stroke_opacity(), cloud.get_stroke_color()) == (0.0, 0.0, "#FF0000")
+    square = Square().set_stroke(RED, 4)
+    assert len(square.points) == len(cloud.points)
+    square.match_style(cloud)
+    assert square.get_fill_color() == "#FF0000" and square.get_stroke_width() == 0.0, (square.get_fill_color(), square.get_stroke_width())
+
+
 def test_points_must_be_n_by_3():
     for bad in (np.zeros((3, 2)), np.zeros((4, 2)), np.zeros(6)):
         try:

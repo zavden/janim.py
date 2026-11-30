@@ -205,6 +205,17 @@ class DotCloud(Mobject):
     def get_fill_opacity(self):
         return float(self.rgba[0, 3] if len(self.rgba) else self.default_fill_rgba[3])
 
+    def get_stroke_color(self):
+        """A cloud has no outline: its stroke reads as none (width and opacity 0) in the dots'
+        colour, so `match_style(cloud)` takes that colour and drops the outline."""
+        return self.get_color()
+
+    def get_stroke_opacity(self):
+        return 0.0
+
+    def get_stroke_width(self):
+        return 0.0
+
     def make_3d(self, reflectiveness=0.5, gloss=0.1, shadow=0.2):
         """ManimGL's fake spheres: shading plus the z-buffer."""
         self.uniforms["shading"] = np.array((reflectiveness, gloss, shadow), dtype=np.float32)

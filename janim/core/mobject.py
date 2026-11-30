@@ -638,7 +638,9 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         self.set_stroke(other.get_stroke_color(), width=other.get_stroke_width(), opacity=other.get_stroke_opacity(), recurse=False, behind=other.stroke_behind)
         if len(self.points) == len(other.points):
             for name in ("fill_rgba", "stroke_rgba", "stroke_width"):
-                getattr(self, name)[:] = getattr(other, name)
+                rows = getattr(other, name)
+                if len(rows) == len(getattr(self, name)) == len(self.points):  # a cloud keeps its colours in rgba
+                    getattr(self, name)[:] = rows
         if recurse and self.submobjects:
             sources = other.submobjects or [other]
             count = max(len(self), len(sources))
