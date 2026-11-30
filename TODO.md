@@ -50,6 +50,15 @@ An item leaves this file when it is settled.
   leaves. `ShowCreationThenDestructionAround` already leaves (2026-11-22);
   making the plain one GL's changes an existing name, so it waits for a
   decision. Janim.jl has the same item.
+- **`Succession` slices its time evenly; a group ignores its `rate_func`.**
+  Both as ManimGL (GL even computes each animation's start and end, then
+  slices by count). ManimCE 0.22 gives each animation of a `Succession` its
+  own `run_time` and warps a group's clock with the group's `rate_func`
+  (`linear` by default). Scenes already time beats on the even split
+  (`Succession(Wait(x), FadeIn(m, run_time=0.4))` starts the fade at half the
+  total, not at x) and pass `rate_func=` to `play(LaggedStart(…))` expecting
+  it on the members, so either change moves existing frames: it waits for a
+  decision.
 - **The farm does not speed up simulation-bound scenes.** `-j N` renders
   segment k in its own process, but every process simulates the scene from
   t = 0 to the end of its segment (the updaters run for every frame; only the
