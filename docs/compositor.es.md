@@ -108,9 +108,11 @@ frames. El ruido mezcla la semilla con el nombre del tipo y el índice de
 frame de la escena; no consulta un reloj externo. Un campo `current_frame`
 recibe ese índice automáticamente y requiere un objeto mutable.
 
-Un efecto con sus mandos en identidad omite el pase, con tres excepciones: `BoxBlur(0)` usa al menos un píxel de radio,
-`RadialBlur(0)` ejecuta sus 32 muestras y `Bloom(intensity=0)` ejecuta la
-pirámide y su suma saturante.
+Un efecto con sus mandos en identidad omite el pase —también `RadialBlur(0)`
+y un `VHS` o un `CRT` con todos los demás mandos a cero— con dos
+excepciones: `BoxBlur(0)` usa al menos un píxel de radio, y
+`Bloom(intensity=0)` conserva su suma saturante `min(capa, 1)`, un solo pase
+en vez de la pirámide.
 
 Una gaussiana —`Blur`, `Dof`, cada nivel de `Bloom`, `DirectionalBlur`,
 `Sharpen`, el `feather` de una máscara— es el mismo σ en unidades de escena

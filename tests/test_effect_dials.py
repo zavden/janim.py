@@ -1,7 +1,13 @@
-"""A master dial is a master dial, and a typo fails early.
+"""Dials that mean nothing cost nothing, a master dial is a master dial, and a typo fails early.
 
 * `VHS.intensity` scales `chroma_bleed` like every other part of the tape: up to
   ef2c00b the colour smear came in at full strength at intensity 0.01.
+* An effect whose dials are at identity skips its pass when skipping leaves the
+  frame identical: `RadialBlur(0)` (its 32 samples of one texel sum exactly: the
+  texture is float16), a `VHS` or a `CRT` with every sub-dial at zero, and
+  `Bloom(intensity=0)` keeps only its saturating sum `min(layer, 1)` — the one
+  thing its pyramid did to the picture — as a single pass instead of thirteen.
+  `BoxBlur(0)` is NOT an identity (it blurs one pixel) and still runs.
 * `Layer(blend=...)` refuses an unknown blend mode when it is built, with the list
   of modes; up to ef2c00b the error came at the first frame.
 
@@ -13,11 +19,15 @@ import sys
 import numpy as np
 
 from janim import (
+    CRT,
     VHS,
+    Bloom,
+    BoxBlur,
     Camera,
     Circle,
     Composition,
     Layer,
+    RadialBlur,
     Rectangle,
     Square,
     Text,
@@ -54,6 +64,38 @@ def _frame_and_passes(effects):
         before = cg.quads
         pixels = render_composition(comp, camera, rv=rv, cg=cg, flip_y=True)
         return pixels, cg.quads - before - plain
+
+
+def test_radial_blur_at_zero_is_skipped():
+    plain, _ = _frame_and_passes([])
+    pixels, passes = _frame_and_passes([RadialBlur(0.0, center_point=(1.0, -2.0))])
+    assert passes == 0, passes
+    assert np.array_equal(pixels, plain)
+
+
+def test_bloom_at_zero_intensity_is_one_saturating_pass():
+    """Bloom(intensity=0) used to run its pyramid only to add zero; what it did to the picture was
+    min(layer, 1). The same frame comes out of a Bloom whose halo is scaled to nothing."""
+    pixels, passes = _frame_and_passes([Bloom(threshold=0.2, intensity=0.0, sigma=0.3)])
+    full, _ = _frame_and_passes([Bloom(threshold=0.2, intensity=1e-30, sigma=0.3)])
+    assert passes == 1, passes
+    assert np.array_equal(pixels, full)
+
+
+def test_vhs_and_crt_with_every_dial_at_zero_are_skipped():
+    plain, _ = _frame_and_passes([])
+    vhs = VHS(intensity=1.0, chroma_bleed=0.0, jitter=0.0, noise=0.0, head_switch=0.0)
+    crt = CRT(intensity=1.0, scan_depth=0.0, mask=0.0, curvature=0.0, vignette=0.0, roll=0.0)
+    for effect in (vhs, crt):
+        pixels, passes = _frame_and_passes([effect])
+        assert passes == 0, (effect, passes)
+        assert np.array_equal(pixels, plain), effect
+
+
+def test_box_blur_at_zero_still_blurs_one_pixel():
+    plain, _ = _frame_and_passes([])
+    pixels, passes = _frame_and_passes([BoxBlur(0.0)])
+    assert passes == 2 and not np.array_equal(pixels, plain), passes
 
 
 def test_vhs_chroma_bleed_follows_intensity():

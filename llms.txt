@@ -600,10 +600,11 @@ premultiplied light.
   a mask's `feather`) is the same σ in scene units at every size: past the
   63-px kernel (σ > 21 px) it runs as a tent and a Gaussian sampled every s
   px, as exact as one that fits; only `BoxBlur` past 63 px still warns.
-- A dial at identity skips the pass (the layer comes out bit for bit), with
-  three exceptions: `BoxBlur(0)` still uses one pixel,
-  `RadialBlur(0)` still takes its 32 samples, `Bloom(intensity=0)` still runs
-  its pyramid. Every field is mutable, so an updater can animate an effect.
+- A dial at identity skips the pass (the layer comes out bit for bit), also
+  `RadialBlur(0)` and a `VHS` or `CRT` whose other dials are all zero, with
+  two exceptions: `BoxBlur(0)` still uses one pixel, and `Bloom(intensity=0)`
+  keeps its saturating sum `min(layer, 1)` as one pass instead of its
+  pyramid. Every field is mutable, so an updater can animate an effect.
   Noise mixes the seed with the effect's TYPE NAME and the scene's frame
   index — never a clock.
 - An effect of your own is a mutable object (a dataclass), a WGSL fragment

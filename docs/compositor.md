@@ -105,9 +105,11 @@ Noise mixes the seed with the type name and the scene's frame index; it
 does not consult an external clock. A `current_frame` field receives that
 index automatically and requires a mutable object.
 
-An effect with its controls at identity skips the pass, with three exceptions:
-`BoxBlur(0)` uses at least a one-pixel radius, `RadialBlur(0)` runs its 32
-samples, and `Bloom(intensity=0)` runs the pyramid and its saturating sum.
+An effect with its controls at identity skips the pass — `RadialBlur(0)`
+and a `VHS` or `CRT` with every other dial at zero included — with two
+exceptions: `BoxBlur(0)` uses at least a one-pixel radius, and
+`Bloom(intensity=0)` keeps its saturating sum `min(layer, 1)`, one pass
+instead of the pyramid.
 
 A Gaussian — `Blur`, `Dof`, each level of `Bloom`, `DirectionalBlur`,
 `Sharpen`, a mask's `feather` — is the same σ in scene units at every

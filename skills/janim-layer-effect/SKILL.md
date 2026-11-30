@@ -72,8 +72,9 @@ entry name is refused with a `ValueError`.
 
 - **The zero is an EXACT no-op.** Return `source` at identity so the pass is
   skipped and the layer comes out bit for bit. Every built-in obeys this and
-  users rely on it (the three documented exceptions are `BoxBlur(0)`,
-  `RadialBlur(0)` and `Bloom(intensity=0)`).
+  users rely on it (the two documented exceptions: `BoxBlur(0)` blurs one
+  pixel, `Bloom(intensity=0)` keeps one saturating pass). Skip only what
+  is the identity to the bit: a sum of identical texels is, in float16.
 - **The texture is PREMULTIPLIED.** Divide by alpha before touching colour and
   multiply back (`unpremult` is spliced in), or the effect eats the
   antialiased edges. And STAY INSIDE THE LAYER: the pass covers the whole

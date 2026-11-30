@@ -178,6 +178,8 @@ def _directional(effect, cg, source):
 
 @apply_effect.register(RadialBlur)
 def _radial(effect, cg, source):
+    if effect.strength == 0:
+        return source                                   # 32 samples of one texel: the same texel
     y = effect.center_point[1] / FRAME_HEIGHT
     return _one(
         cg,
@@ -190,6 +192,9 @@ def _radial(effect, cg, source):
 
 @apply_effect.register(Bloom)
 def _bloom(effect, cg, source):
+    if effect.intensity == 0:
+        # the pyramid would be added × 0: what reaches the picture is the saturating sum, min(layer, 1)
+        return cg._quad("saturate", cg._scratch(source), source)
     sigma = max(effect.sigma * cg.ppu, 0.5)
     halo = 4
     with cg._keep(source, 4, 5):
@@ -226,7 +231,13 @@ def _glitch(effect, cg, source):
 
 @apply_effect.register(CRT)
 def _crt(effect, cg, source):
-    if effect.intensity <= 0:
+    if effect.intensity <= 0 or (
+        _clip(effect.scan_depth) == 0
+        and _clip(effect.mask) == 0
+        and effect.curvature == 0
+        and _clip(effect.vignette) == 0
+        and effect.roll == 0
+    ):
         return source
     return _one(
         cg,
@@ -239,8 +250,13 @@ def _crt(effect, cg, source):
 
 @apply_effect.register(VHS)
 def _vhs(effect, cg, source):
-    if effect.intensity <= 0:
-        return source
+    if effect.intensity <= 0 or (
+        effect.jitter == 0
+        and effect.chroma_bleed == 0
+        and _clip(effect.noise) == 0
+        and _clip(effect.head_switch) == 0
+    ):
+        return source                                   # the shader returns its texel unmoved
     return _one(
         cg,
         "vhs",

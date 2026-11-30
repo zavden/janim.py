@@ -101,8 +101,8 @@ screen. Lesson: `examples/tutorial/c2_03_camera/02_zoomed_camera.py`.
 Sizes are SCENE UNITS (a 480p preview tells the truth about the 1080p film),
 `rate` counts FRAMES, every field is mutable so an updater can animate it,
 and a dial at identity skips the pass (the layer comes out bit for bit) —
-except `BoxBlur(0)` (one pixel), `RadialBlur(0)` (its 32 samples) and
-`Bloom(intensity=0)` (its pyramid).
+except `BoxBlur(0)` (one pixel) and `Bloom(intensity=0)` (one saturating
+pass, `min(layer, 1)`).
 
 | Effects | Dials |
 |---|---|
