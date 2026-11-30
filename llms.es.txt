@@ -169,6 +169,11 @@ thing to break when a label grows. Sizes are scene units; the nominal frame is
   dim)`, `rescale_to_fit(length, dim)`, `rotate(angle, axis=OUT,
   about_point=…)`, `flip()`; getters `get_left/right/top/bottom`,
   `get_corner(UL)`, `get_bounding_box_point(direction)`, `get_width/height`.
+- `m.width`/`m.height`/`m.depth` READ the size, as in CE; ASSIGNING one
+  stores a plain attribute (GL's meaning: a subclass may keep its parameters
+  under these names) and resizes nothing, with a warning when a number
+  disagrees with a built mobject's size. CE's `m.width = 3` is
+  `m.set_width(3)` here.
 
 ## Text and formulas (LaTeX only)
 

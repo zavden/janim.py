@@ -1,8 +1,35 @@
 """Cached float32 boxes, with invalidation limited to affected ancestors."""
 
+import numbers
+import warnings
+
 import numpy as np
 
 from .algebra import ordered_sum
+
+
+def _warn_unless_gl_attribute(mob, name, value, getter):
+    """`m.width = x` stores an attribute; say so when it reads as ManimCE's resize instead.
+
+    That is a number given to a built mobject that has a size along that dimension and does
+    not match it. A GL subclass storing its parameters before the base constructor or while
+    it is still empty (size 0), or the size it was just built at, stays silent; so does a
+    flat mobject's depth, which no setter resizes either."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        return
+    if "points" not in mob.__dict__ or "submobjects" not in mob.__dict__:
+        return
+    try:
+        size = float(getter(mob))
+    except Exception:       # a subclass still being built may not be measurable yet: say nothing
+        return
+    if size == 0 or abs(float(value) - size) <= 1e-5 * max(1.0, abs(size)):
+        return
+    warnings.warn(
+        f"{type(mob).__name__}.{name} = {value} resizes nothing: Janim keeps ManimGL's plain "
+        f"attribute and the {name} stays {size:.4g}; ManimCE's resize is set_{name}({value})",
+        stacklevel=3,
+    )
 
 
 class BoundingBoxMixin:
@@ -135,13 +162,16 @@ class BoundingBoxMixin:
     # Manim CE reads `m.width`; ManimGL has no such property, so a scene written
     # for GL may ASSIGN `self.depth = 3` as a plain attribute. Both hold: the
     # property answers the geometry until the attribute is assigned, and from
-    # then on it is that attribute (GL's semantics).
+    # then on it is that attribute (GL's semantics). CE's setter RESIZES, so a
+    # number that disagrees with a built mobject's size is said out loud: that
+    # is CE code expecting a resize that does not happen.
     def _attribute_or(name, getter):
         def get(self):
             override = self.__dict__.get("_attribute_" + name)
             return getter(self) if override is None else override
 
         def put(self, value):
+            _warn_unless_gl_attribute(self, name, value, getter)
             self.__dict__["_attribute_" + name] = value
 
         return property(get, put)

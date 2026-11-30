@@ -10,6 +10,7 @@ import zlib
 import numpy as np
 
 from .algebra import apply_matrix_rows, norm, rotation_matrix
+from .bbox import _warn_unless_gl_attribute
 from .mobject import Mobject
 from .rates import straight_path
 from .transforms import point3
@@ -214,6 +215,7 @@ class ImageMobject(Mobject):
             return getter(self) if override is None else override
 
         def put(self, value):
+            _warn_unless_gl_attribute(self, name, value, getter)
             self.__dict__["_attribute_" + name] = value
 
         return property(get, put)
