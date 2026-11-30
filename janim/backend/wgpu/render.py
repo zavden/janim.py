@@ -81,7 +81,7 @@ class DrawCommand:
     texture: object = None
 
 
-def run_commands(record, block, depth, vertices, fills, stencil, cover, texture):
+def run_commands(record, block, depth, behind, vertices, fills, stencil, cover, texture):
     """The draws of one run, in the order of its members: each member's fill (a stencil
     count and a cover), then its stroke, so a later member lies over everything of an
     earlier one, as a family is drawn in ManimGL.
@@ -94,7 +94,10 @@ def run_commands(record, block, depth, vertices, fills, stencil, cover, texture)
     a filled shape followed by lines — keeps the one draw of all its strokes after all its
     fills, the commands it always had.
 
-    `fills` False leaves the fills out (a gradient at opacity 0).
+    `behind` (`set_backstroke`, `set_stroke(behind=True)`; the run is homogeneous in it,
+    `batch_key`): every stroke of the run, then every fill. The run is the stretch of
+    consecutive members drawn that way, so a Text's outline goes behind all of its glyphs,
+    as ManimGL draws a string. `fills` False leaves the fills out (a gradient at opacity 0).
     `depth`: the depth-tested member, alone in its run, keeps fill, z prepass, stroke."""
     base = record.base
     commands = []
@@ -114,13 +117,15 @@ def run_commands(record, block, depth, vertices, fills, stencil, cover, texture)
 
     strokes = any(record.strokes)
     fills = fills and any(record.fills)
-    if not (fills and strokes):
-        # nothing to interleave: the fills, then one stroke draw
+    if behind or not (fills and strokes):
+        # nothing to interleave: one stroke draw before (behind) or after the fills
+        if behind and strokes:
+            stroke(0, record.n)
         if fills:
             for offset, count, filled in zip(record.offsets, record.counts, record.fills):
                 if filled and count:
                     fill(offset, count)
-        if strokes:
+        if strokes and not behind:
             stroke(0, record.n)
         return commands
     begin = 0
@@ -244,11 +249,13 @@ class GPURenderVM:
             ))
             self._last_uniform_key = uniform_key
             self._last_uniform_slot = block
-        # The commands of a record depend on its block, its depth test and the frame unit
-        # of its step budget alone: a record nobody restaged hands back last frame's tuple.
+        # The commands of a record depend on its block, its depth test, the frame unit of its
+        # step budget and which side of the fills its strokes go: a record nobody restaged
+        # hands back last frame's tuple.
         strokes = any(record.strokes)
         frame_unit = (np.float32(1) if first.uniforms["is_fixed_in_frame"] else camera["frame_scale"]) if strokes else None
-        key = (block, first.depth_test, frame_unit)
+        behind = first.stroke_behind and not first.depth_test
+        key = (block, first.depth_test, frame_unit, behind)
         if record.commands_key == key:
             self.commands.extend(record.commands)
             return
@@ -258,7 +265,7 @@ class GPURenderVM:
                 record.step_vertices = 6 * (step_budget(record.sqrt_area, frame_unit) - 1)
                 record.step_frame_unit = frame_unit
             vertices = record.step_vertices
-        commands = run_commands(record, block, first.depth_test, vertices, True, "stencil", "cover", None)
+        commands = run_commands(record, block, first.depth_test, behind, vertices, True, "stencil", "cover", None)
         record.commands = tuple(commands)
         record.commands_key = key
         self.commands.extend(commands)
@@ -282,7 +289,8 @@ class GPURenderVM:
         strokes = any(record.strokes)
         texture = self.ramps.get(gradient.ramp, ramp=True) if fills else None
         frame_unit = (np.float32(1) if first.uniforms["is_fixed_in_frame"] else camera["frame_scale"]) if strokes else None
-        key = (block, first.depth_test, frame_unit, fills, texture)
+        behind = first.stroke_behind and not first.depth_test
+        key = (block, first.depth_test, frame_unit, fills, texture, behind)
         if record.commands_key == key:
             self.commands.extend(record.commands)
             return
@@ -292,7 +300,7 @@ class GPURenderVM:
                 record.step_vertices = 6 * (step_budget(record.sqrt_area, frame_unit) - 1)
                 record.step_frame_unit = frame_unit
             vertices = record.step_vertices
-        commands = run_commands(record, block, first.depth_test, vertices, fills, "stencil_grad", "cover_grad", texture)
+        commands = run_commands(record, block, first.depth_test, behind, vertices, fills, "stencil_grad", "cover_grad", texture)
         record.commands = tuple(commands)
         record.commands_key = key
         self.commands.extend(commands)

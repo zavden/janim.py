@@ -109,6 +109,7 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         self.z_index = float(z_index)
         self.joint_type = joint_type
         self.depth_test = bool(depth_test)
+        self.stroke_behind = False
         self.texture_paths = texture_paths
         self.shader_wrapper = None
         self.fill_gradient = None
@@ -447,19 +448,24 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         return self._set_rgba("fill_rgba", color, opacity, recurse)
 
     def set_backstroke(self, color=BLACK, width=3):
-        """GL's `set_backstroke` = `set_stroke(color, width, behind=True)`.
-
-        There is no stroke-behind-the-fill pass, so this is a plain stroke:
-        exact for a line, over the fill on a filled shape (GL draws it under).
+        """GL's `set_backstroke` = `set_stroke(color, width, behind=True)`: an outline
+        drawn BEHIND the fill, the legible-label halo (`Text(...).set_backstroke(BLACK, 8)`).
         """
-        return self.set_stroke(color=color, width=width)
+        return self.set_stroke(color=color, width=width, behind=True)
 
-    def set_stroke(self, color=None, width=None, opacity=None, recurse=True):
+    def set_stroke(self, color=None, width=None, opacity=None, recurse=True, *, behind=None):
+        """`behind=True` draws the stroke under the fill instead of over it, as ManimGL's
+        `stroke_behind`: the strokes of a stretch of consecutive members drawn so go first,
+        then their fills, so a Text's outline sits behind every one of its glyphs. Under
+        a depth test the z-buffer decides and `behind` changes nothing."""
         self._set_rgba("stroke_rgba", color, opacity, recurse)
         if width is not None:
             for mob in self.get_family(recurse):
                 mob.stroke_width[:] = np.float32(width)
                 mob.default_stroke_width = np.float32(width)
+        if behind is not None:
+            for mob in self.get_family(recurse):
+                mob.stroke_behind = bool(behind)
         return self
 
     def set_color(self, color, opacity=None, recurse=True):
@@ -577,7 +583,7 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
 
     def match_style(self, other, recurse=True):
         self.set_fill(other.get_fill_color(), opacity=other.get_fill_opacity(), recurse=False)
-        self.set_stroke(other.get_stroke_color(), width=other.get_stroke_width(), opacity=other.get_stroke_opacity(), recurse=False)
+        self.set_stroke(other.get_stroke_color(), width=other.get_stroke_width(), opacity=other.get_stroke_opacity(), recurse=False, behind=other.stroke_behind)
         if len(self.points) == len(other.points):
             for name in ("fill_rgba", "stroke_rgba", "stroke_width"):
                 getattr(self, name)[:] = getattr(other, name)

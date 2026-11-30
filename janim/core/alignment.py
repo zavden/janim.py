@@ -137,6 +137,7 @@ class AlignmentMixin:
             first.shader_folder = second.shader_folder
             first.texture_paths = second.texture_paths
             first.depth_test = second.depth_test
+            first.stroke_behind = second.stroke_behind
             first.render_primitive = second.render_primitive
             # Pointless interpolable members own state outside the geometry
             # arrays (trackers, camera views and user-defined contracts).

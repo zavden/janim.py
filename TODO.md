@@ -94,6 +94,13 @@ An item leaves this file when it is settled.
   `01`, `03`, `04`, `07`, `10` and `11` are frame-identical on Linux and
   macOS (`08` and `09` differ only because their on-screen text names the
   language). The decision belongs to Janim.jl.
+- **Draw order inside a run.** Janim.py draws the members of a run one after
+  another (fill, then stroke; `run_commands` in `janim/backend/wgpu/render.py`),
+  as ManimGL's WebGPU renderer does, and has `set_backstroke` behind the fill.
+  Janim.jl still draws every fill of a run, then every stroke, as ManimGL 1.7.2
+  did (`src/backend/wgpu/render.jl`, `_draw_run!`), and leaves
+  `set_backstroke` out: frames differ wherever an earlier member's stroke meets
+  a later member's fill, until Janim.jl follows.
 - **Comparing mp4s across the libraries measures the encoder.** Janim.py
   writes through the `PATH`'s ffmpeg (x264 core 165 on Fedora and Homebrew);
   Janim.jl through FFMPEG_jll's (core 164). `11_chase_camera` differs in 28

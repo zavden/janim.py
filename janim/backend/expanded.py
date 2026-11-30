@@ -336,6 +336,7 @@ def batch_key(mobject):
         mobject.uniforms["is_fixed_in_frame"],
         tuple(mobject.uniforms["shading"]),
         mobject.depth_test,
+        mobject.stroke_behind,
     )
 
 

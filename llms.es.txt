@@ -134,7 +134,9 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
 - Inside a mobject a later child lies over ALL of an earlier one, fill and
   stroke, as ManimGL's WebGPU renderer draws it (1.7.2 on OpenGL drew all the
   fills first): a dark thick-stroked copy put first in a `VGroup` is a halo
-  behind its text.
+  behind its text. `m.set_backstroke(BLACK, 8)` =
+  `m.set_stroke(BLACK, 8, behind=True)` draws the stroke UNDER the fill; a
+  Text's outlines all go behind all its glyphs (no effect under a depth test).
 - Copies: `m.copy()` is deep (an `ImageMobject` shares its pixels);
   `m.become(other)` adopts another's points and style; `m.save_state()` …
   `Restore(m)`; `m.generate_target()` … `MoveToTarget(m)`.

@@ -1,4 +1,4 @@
-"""The order of a family decides what lies on top.
+"""The order of a family decides what lies on top, and a backstroke goes behind the fill.
 
 Run it directly (`python tests/test_draw_order.py`) or with pytest.
 
@@ -9,6 +9,10 @@ an earlier member covered the fill of a later one: `VGroup(text.copy().set_strok
 ManimGL (the fork at b73d53ff, 1.7.2 + fixes, measured 2026-11-30) draws a group member
 by member: a later member lies over everything of an earlier one. A run now does the
 same and stays one draw for its strokes wherever no fill follows a stroke.
+
+`set_backstroke(color, width)` = `set_stroke(color, width, behind=True)` was a plain
+stroke over the fill; it now goes under it, and the strokes of consecutive members
+drawn behind go first, then their fills, so a Text's outline sits behind every glyph.
 
 The first tests read the order of a run's draws without the GPU; the rest render and
 compare pixels, and SKIP when no device can be opened. Every image is compared with the
@@ -42,11 +46,11 @@ def record(members):
     )
 
 
-def draws(members, *, depth=False):
+def draws(members, *, behind=False, depth=False):
     """The run's draws as (kind, first curve, curves) — the curves are numbered in the arena."""
     from janim.backend.wgpu.render import run_commands
 
-    commands = run_commands(record(members), 0, depth, 6, True, "stencil", "cover", None)
+    commands = run_commands(record(members), 0, depth, behind, 6, True, "stencil", "cover", None)
     return [(c.kind + ("_z" if c.z_pass else ""), c.first, c.instances) for c in commands]
 
 
@@ -85,13 +89,39 @@ def test_a_fill_after_a_stroke_cuts_the_stroke_draw():
     assert draws([(0, False, True), (4, True, False)]) == [("stencil", 10, 4), ("cover", 10, 4)]
 
 
+def test_strokes_drawn_behind_go_before_every_fill_of_the_run():
+    members = [(4, True, True), (5, True, True), (2, False, True)]
+    assert draws(members, behind=True) == [
+        ("stroke", 10, 11),
+        ("stencil", 10, 4), ("cover", 10, 4),
+        ("stencil", 14, 5), ("cover", 14, 5),
+    ]
+
 
 def test_a_depth_tested_member_keeps_fill_prepass_stroke():
     assert draws([(4, True, True)], depth=True) == [
         ("stencil", 10, 4), ("cover", 10, 4), ("stroke_z", 10, 4), ("stroke", 10, 4),
     ]
+    # behind is not applied under a depth test (the caller passes behind=False there)
     assert draws([(4, True, True)], depth=True) == old_draws([(4, True, True)])[:2] + [("stroke_z", 10, 4), ("stroke", 10, 4)]
 
+
+def test_behind_travels_with_copies_restore_and_match_style():
+    square = Square().set_backstroke(WHITE, 6)
+    assert square.stroke_behind and square.get_stroke_width() == 6
+    assert square.copy().stroke_behind
+    plain = Square()
+    assert not plain.stroke_behind
+    plain.match_style(square)
+    assert plain.stroke_behind
+    other = Square().save_state()
+    other.set_stroke(behind=True)
+    other.restore()
+    assert not other.stroke_behind
+    group = VGroup(Square(), Square()).set_stroke(behind=True)
+    assert all(mob.stroke_behind for mob in group.get_family())
+    group.set_stroke(behind=False)
+    assert not any(mob.stroke_behind for mob in group.get_family())
 
 
 # --- GPU --------------------------------------------------------------------------
@@ -162,15 +192,69 @@ def test_the_old_workarounds_draw_what_the_plain_group_draws():
     same(frame(VGroup(a.copy().set_shading(0, 0, 1e-6), b.copy())), plain)
 
 
+def test_the_backstroke_lies_under_the_fill():
+    if not gpu_ready("test_the_backstroke_lies_under_the_fill"):
+        return
+    square = Square(3).set_fill(RED, 1).set_backstroke(WHITE, 40)
+    image = frame(square)
+    # 0.1 inside the edge: the fill (before: the stroke); 0.1 outside: the stroke
+    assert tuple(pixel(image, 1.4, 0.0)) == tuple(pixel(frame(square.copy().set_stroke(width=0)), 0.0, 0.0))
+    assert tuple(pixel(image, 1.6, 0.0)) == (255, 255, 255)
+    outline = square.copy().set_fill(opacity=0).set_stroke(behind=False)
+    same(image, frame(outline, square.copy().set_stroke(width=0)))
 
 
+def test_a_backstroked_text_keeps_every_glyph_over_every_outline():
+    if not gpu_ready("test_a_backstroked_text_keeps_every_glyph_over_every_outline"):
+        return
+    text = Text("ill", size=1.5).set_fill(WHITE, 1).set_backstroke(BLUE, 16)
+    image = frame(text)
+    assert np.any(np.all(image == pixel(frame(Square(1).set_fill(BLUE, 1)), 0, 0), axis=-1))
+    outlines = text.copy().set_fill(opacity=0).set_stroke(behind=False)
+    glyphs = text.copy().set_stroke(width=0)
+    same(image, frame(outlines, glyphs))
 
+
+def gradient_square():
+    """A Square under a hand-made linear fill gradient, what an SVG <linearGradient> gives it:
+    it is drawn by the gradient run (its own run, `_draw_gradient_run`)."""
+    from janim.core.gradients import RAMP_RESOLUTION, FillGradient
+
+    square = Square(3).set_fill(RED, 1)
+    ramp = np.tile(np.array([[0.9, 0.2, 0.2, 1.0]], dtype=np.float32), (RAMP_RESOLUTION, 1))
+    ramp[RAMP_RESOLUTION // 2:] = (0.2, 0.3, 0.9, 1.0)
+    count = len(square.points)
+    uv = np.stack([np.linspace(0, 1, count), np.zeros(count)], axis=1)
+    square.fill_gradient = FillGradient("linear", uv, (0.0, 0.0), 0, ramp, square.fill_rgba.copy())
+    return square
+
+
+def test_a_backstroke_lies_under_a_gradient_fill():
+    if not gpu_ready("test_a_backstroke_lies_under_a_gradient_fill"):
+        return
+    from janim.core.gradients import active_fill_gradient
+
+    square = gradient_square().set_backstroke(WHITE, 40)
+    assert active_fill_gradient(square) is not None
+    outline = square.copy().set_fill(opacity=0).set_stroke(behind=False)
+    same(frame(square), frame(outline, square.copy().set_stroke(width=0)))
+
+
+def test_two_backstroked_members_put_both_outlines_behind_both_fills():
+    if not gpu_ready("test_two_backstroked_members_put_both_outlines_behind_both_fills"):
+        return
+    a, b = overlapping()
+    b.set_stroke(WHITE, 40)
+    group = VGroup(a, b).set_stroke(behind=True)
+    outlines = VGroup(a.copy(), b.copy()).set_fill(opacity=0).set_stroke(behind=False)
+    fills = VGroup(a.copy(), b.copy()).set_stroke(width=0)
+    same(frame(group), frame(outlines, fills))
 
 
 def test_mutations_between_frames():
     """One render VM across frames, as a scene uses it: its run, command and bundle caches
     must follow a stroke that appears, children that swap, fills that fade to nothing and
-    back, and a frame replayed as a bundle."""
+    back, a stroke that moves behind with no data change, and a frame replayed as a bundle."""
     if not gpu_ready("test_mutations_between_frames"):
         return
     from janim.backend.wgpu.render import _SHARED_VMS
@@ -193,6 +277,16 @@ def test_mutations_between_frames():
     b.set_fill(opacity=0)                                     # the later fill fades to nothing
     same(frame(group), frame(a.copy(), b.copy()))
     b.set_fill(opacity=1)
+    same(frame(group), frame(a.copy(), b.copy()))
+    a.set_stroke(behind=True)                                 # one member behind: the run splits in two
+    same(frame(group), frame(a.copy(), b.copy()))
+    outline = a.copy().set_fill(opacity=0).set_stroke(behind=False)
+    same(frame(a), frame(outline, a.copy().set_stroke(width=0)))
+    a.set_stroke(behind=False)
+    same(frame(group), frame(a.copy(), b.copy()))
+    group.set_stroke(behind=True)                             # the whole run: same record, no array changes
+    same(frame(group), frame(a.copy(), b.copy()))
+    group.set_stroke(behind=False)
     same(frame(group), frame(a.copy(), b.copy()))
 
 
