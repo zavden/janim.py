@@ -24,6 +24,20 @@ from .transforms import point3
 
 
 class PathMixin:
+    def set_points(self, points):
+        """Anchor, handle, anchor, …: 2k + 1 points for k curves, or none (ManimGL asserts the
+        same). An even count ends on a handle with no anchor after it, which nothing can draw:
+        it is refused here, on the caller's line, instead of failing inside the renderer at
+        the first frame (`append_points` arrives here too)."""
+        points = np.asarray(points, dtype=np.float32)
+        if points.ndim == 2 and len(points) % 2 == 0 and len(points):
+            raise ValueError(
+                f"a path's points are anchor, handle, anchor, ...: 2k + 1 for k curves, or none; got {len(points)}. "
+                "Chaining pieces? Keep each junction once (drop the first point of every piece after the first). "
+                "Straight segments through these points? set_points_as_corners(points)",
+            )
+        return super().set_points(points)
+
     def set_anchors_and_handles(self, anchors, handles):
         anchors = np.asarray(anchors, dtype=np.float32).reshape(-1, 3)
         handles = np.asarray(handles, dtype=np.float32).reshape(-1, 3)

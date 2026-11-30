@@ -292,6 +292,9 @@ def expanded_data(mobject, *, grad=None, joints=True):
     the draw cache collects them over the whole frame and resolves them with
     one `atan2` (`batched_joint_angles`). The default computes them here."""
     points = mobject.points
+    if len(points) % 2 == 0 and len(points):
+        # `set_points` refuses an even count; this one was written past it (`m.points = …`)
+        raise ValueError(f"{mobject!r}: a path's points are anchor, handle, anchor, ...: 2k + 1 for k curves, or none")
     indices, odd = curve_indices(mobject.get_num_curves())
     normal = unit_normal_of(mobject)
     vectors = None

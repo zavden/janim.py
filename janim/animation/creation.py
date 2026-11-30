@@ -21,7 +21,7 @@ def arc_length_table(points):
     sits on its first anchor counts zero: that is the jump from one subpath to the next,
     which the stroke shader never draws (its `p0 == p1` guard)."""
     pts = np.asarray(points, dtype=np.float64)
-    count = len(pts) // 2
+    count = max((len(pts) - 1) // 2, 0)
     t = np.arange(_ARC_SAMPLES + 1, dtype=np.float64) / _ARC_SAMPLES
     w0 = ((1 - t) * (1 - t))[None, :, None]
     w1 = (2 * (1 - t) * t)[None, :, None]

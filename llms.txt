@@ -143,6 +143,9 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   `set_points_as_corners`, `set_points_smoothly`; read back with `get_points`,
   `get_subpaths`, `point_from_proportion` (by chord length) and
   `quick_point_from_proportion` (equal per curve, what `MoveAlongPath` uses).
+  Raw `set_points(points)` is anchor, handle, anchor, …: 2k + 1 points for k
+  curves, or none; an even count raises `ValueError` on that line (GL asserts
+  it). Stacking pieces, keep each junction once: `piece.get_points()[1:]`.
 - A shape of your own is a subclass. Call the base constructor FIRST and let
   unknown keywords through to it, so a typo still raises:
 
