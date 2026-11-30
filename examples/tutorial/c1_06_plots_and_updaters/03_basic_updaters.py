@@ -21,9 +21,14 @@ The three companions:
                         the compositor and any group keep the SAME identity.
 
 THE RULE that costs an afternoon if you do not know it: a mobject whose
-POINTS are created inside an updater must be born with its final style. New
-points re-stamp the factory style, so styling it after the fact is undone on
-the next frame. `always_redraw` and `TracedPath` handle it for you.
+POINTS are created inside an updater must be born with its final style.
+Rewriting its points keeps each point's style, but an updater that rebuilds
+it from EMPTY (`clear_points()`, then new points) refills the style from
+the constructor's every frame: a gradient or a fade applied after the fact
+is undone on the next frame (a plain `set_stroke(RED)` survives, because it
+updates the constructor's style too). `always_redraw` and `TracedPath`
+handle it for you; `always_redraw` adopts the whole style of what `f()`
+returns, which is why its `f` builds the mobject COMPLETE.
 
     python examples/tutorial/c1_06_plots_and_updaters/03_basic_updaters.py
 """

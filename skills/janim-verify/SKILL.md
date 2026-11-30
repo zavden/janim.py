@@ -88,9 +88,11 @@ Frames worth looking at, in order of how often they catch something:
 - **Nothing of a mobject you added** while a `Composition` is mounted: the
   layers decide what is DRAWN. A root that is in no `Layer` is updated and
   never drawn (measured). Put it in a layer.
-- **A fade that does nothing**: the mobject's points are rebuilt in an
-  updater, so new points re-stamp the factory style. Freeze the updater first,
-  or build the mobject with its final style.
+- **A fade that does nothing**: an updater rebuilds the mobject from EMPTY
+  (`clear_points()`, `set_points_by_ends`) or restyles it (`always_redraw`,
+  `become`, a `set_stroke(opacity=…)`) every frame; one that only rewrites
+  points keeps the fade. Freeze the updater first, or read the opacity from a
+  tracker.
 - **A `Dot` that stays white, an `Arrow` that stays grey**: `color=` painted
   the stroke; both are fills → `fill_color=` or `.set_fill(c)`.
 - **A default that "should" be visible and is not**: pixels per scene unit are

@@ -195,10 +195,15 @@ Traps, each paid for:
 - Registration calls the updater once with `dt = 0`: an integrator guards
   with `if dt > 0`.
 - **A mobject whose points are made inside an updater must be BORN with its
-  final style**: new points re-stamp the factory style, so a later `set_fill`
-  or a fade writes on water. `always_redraw` and `TracedPath` handle it.
+  final style**: rewriting points keeps each point's style, but rebuilding
+  from EMPTY (`clear_points()`, `set_points_by_ends`) refills it from the
+  constructor's style, which only scalar setters update (a gradient, a colour
+  list, a fade or `.animate.set_color` is undone every frame), and
+  `always_redraw`/`become` adopt the new object's whole style. `always_redraw`
+  and `TracedPath` handle it.
 - **Freeze an updater before fading its mobject out** (a flag its closure
-  reads), or it keeps re-stamping the style and the fade does nothing.
+  reads): one that rebuilds or restyles undoes the fade every frame, and one
+  that only moves keeps moving while it fades.
 - Update order is `self.mobjects` in order, and `bring_to_back` also moves the
   UPDATE order: a trail sent to the back samples one frame late. Layer with
   `set_z_index` instead.

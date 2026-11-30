@@ -370,10 +370,16 @@ readout = DecimalNumber(3.14159, num_decimal_places=3, size=0.6)
   lambda m, a: …)` (NO snapshot: it can drive a `Surface` or a type of your
   own), `UpdateFromFunc(m, lambda m: …)`.
 - THE RULE that costs an afternoon: a mobject whose POINTS are made inside
-  an updater must be BORN with its final style; new points re-stamp the
-  factory style. `always_redraw` and `TracedPath` handle it for you. And
-  FREEZE an updater (a flag its closure reads) before fading its mobject out,
-  or it keeps re-stamping the style and the fade does nothing.
+  an updater must be BORN with its final style. Rewriting points
+  (`set_points_as_corners`, `put_start_and_end_on`, even with a new count)
+  keeps each point's style, so a later restyle and a fade show; rebuilding
+  from EMPTY (`clear_points()`, `set_points_by_ends`) refills it from the
+  constructor's style, which only SCALAR setters update (a gradient, a colour
+  or opacity list, a fade, `.animate.set_color` are undone every frame), and
+  `always_redraw`/`become` adopt the new object's whole style. `always_redraw`
+  and `TracedPath` handle it for you. And FREEZE an updater that rebuilds or
+  restyles (a flag its closure reads) before fading its mobject out, or the
+  fade does nothing.
 - Update order is `self.mobjects` in order, then — with a composition
   mounted — the layers' contents. `self.frame` is on stage from the start
   (GL's `self.mobjects = [frame]`): `self.frame.add_updater(lambda f:
