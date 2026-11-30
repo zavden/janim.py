@@ -114,6 +114,15 @@ class DecimalNumber(Text):
     def group(self):
         return self
 
+    @property
+    def animate(self):
+        """ManimGL's eager builder, except that a chain which sets the value
+        COUNTS (the digits are rebuilt every frame) instead of morphing the
+        glyphs of one string into those of another."""
+        from janim.animation.numbers import _DecimalAnimationBuilder
+
+        return _DecimalAnimationBuilder(self)
+
     def get_value(self):
         return round(self.value) if self.integer else self.value
 
