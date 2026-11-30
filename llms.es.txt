@@ -108,6 +108,10 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   `XKCD`, `SVGNAMES`, `AS2700`, `BS381`, `DVIPSNAMES`. `color_gradient(colors,
   n)`, `interpolate_color(a, b, t)` (RGBA floats, mixing the SQUARES like GL),
   `m.set_color_by_gradient(BLUE, YELLOW)` (along a shape, across a group).
+- Background: `self.camera.background = "#14171C"` (or an RGBA tuple);
+  `self.camera.background_color = c` (CE's spelling) sets the RGB and keeps
+  the opacity, so a transparent render stays transparent. With a composition
+  mounted, its own `background=` lies under the layers.
 - Groups: `VGroup(*mobs)` holds VMobjects only (it refuses anything else, as
   in ManimGL) and takes style; `Group(*mobs)` holds ANY mobject — a
   `ValueTracker`, a `Surface`, an `ImageMobject` — and moves and animates like

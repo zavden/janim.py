@@ -15,6 +15,8 @@ Run it directly (`python tests/test_scene_staging.py`) or with pytest.
   point), for the length of the animation. What the scene adds is still drawn
   only when a layer holds it, and a scene that files its additions in layers
   itself (the series' `LessonScene`) is left alone: nothing is drawn twice.
+- `self.camera.background_color = c` (ManimCE's spelling) did nothing; it
+  sets the background's RGB now and keeps its opacity.
 - While a snapshot skips the prefix (`render_from` in one process), updaters
   were not run at all; they now get the `dt` of every skipped frame, as in
   ManimGL, so a clock kept in a closure is not left behind.
@@ -338,6 +340,20 @@ def test_a_skipped_prefix_still_ticks_the_updaters():
     assert skipped.frames == full.frames and len(skipped.seen) == len(full.seen) == 3
     assert np.allclose(skipped.seen, full.seen, rtol=0, atol=1e-12), f"skipped {skipped.seen} != full {full.seen}"
 
+
+# ---- the camera background -------------------------------------------------------------------
+
+
+def test_background_color_sets_the_background():
+    scene = _scene()
+    assert scene.camera.background_color == "#000000"
+    scene.camera.background_color = "#ECE6E2"
+    assert np.allclose(scene.camera.background, (0xEC / 255, 0xE6 / 255, 0xE2 / 255, 1.0)), scene.camera.background
+    assert scene.camera.background_color == "#ECE6E2"
+    clear = Scene(fps=10, resolution=(64, 36), progress=False, transparent=True)
+    clear.camera.background_color = RED
+    assert clear.camera.background[3] == 0, "a transparent render must stay transparent"
+    assert clear.camera.background_color == "#FC6255"
 
 
 def main():

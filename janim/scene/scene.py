@@ -211,12 +211,12 @@ class Scene:
         self.transparent = bool(transparent)
         self.camera = Camera(width=width, height=height, background=(0, 0, 0, 0 if transparent else 1))
         self.frame = CameraFrame(self.camera)
-        # ManimGL's `self.camera.fps`, `.frame_rate`, `.frame` and `.background_color`
-        # (read at construction in GL, a plain attribute afterwards)
+        # ManimGL's `self.camera.fps`, `.frame_rate` and `.frame` (read at construction
+        # in GL, plain attributes here); `.background_color` is a Camera property that
+        # sets the background's RGB, as assigning it does in ManimCE.
         self.camera.fps = fps
         self.camera.frame_rate = fps
         self.camera.frame = self.frame
-        self.camera.background_color = "#000000"
         if self.default_frame_orientation is not None:
             self.frame.reorient(*self.default_frame_orientation)
         self.mobjects = [self.frame]

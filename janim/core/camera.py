@@ -18,7 +18,7 @@ from .algebra import (
 )
 from ._atan import scalar_atan
 from ._julia_math import tan
-from .colorspace import _as_rgba
+from .colorspace import _as_rgba, rgb_to_hex
 
 
 class Camera:
@@ -53,6 +53,19 @@ class Camera:
         # A camera background already carries alpha; the style helper's
         # default opacity=1 would silently turn a transparent clear opaque.
         self._background = _as_rgba(color)
+
+    @property
+    def background_color(self):
+        """ManimCE's `camera.background_color`: the background's RGB as `#RRGGBB`."""
+        return rgb_to_hex(self._background[:3])
+
+    @background_color.setter
+    def background_color(self, color):
+        # The RGB only: the opacity stays (CE keeps it in `background_opacity`), so a
+        # transparent render stays transparent. `background` sets all four channels.
+        rgba = _as_rgba(color)
+        rgba[3] = self._background[3]
+        self._background = rgba
 
     def get_scale(self):
         return self.frame_height / FRAME_HEIGHT
