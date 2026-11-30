@@ -536,13 +536,21 @@ class Scene:
         if self.frame_hook is not None:
             self.frame_hook(self)
 
+    def _exposes(self, frame):
+        """True when `render_frame_motion` takes an exposure in `frame`."""
+        exposure = self._exposure
+        return exposure is not None and exposure.next < len(exposure.positions) and exposure.positions[exposure.next] <= frame
+
     def _expose(self, before, dt, timeline):
         """Draw the sub-exposures of `render_frame_motion` that fall in this frame.
 
         Frame j covers the frame positions (j - 1, j]; an exposure at j + u (u <= 0)
         shows the scene u / fps seconds before the frame: the updaters advanced to
         that instant (dt reaches them in pieces) and the playing animation sampled
-        that much earlier. The frame then ends in the state a plain advance leaves.
+        that much earlier. `play` leaves the animation at the previous frame's alpha
+        for such a frame, so it only ever moves forward here: a Succession driven
+        back across a turn would begin that turn again. The frame then ends in the
+        state a plain advance leaves.
         """
         exposure = self._exposure
         end = self.t
@@ -617,7 +625,9 @@ class Scene:
             else:
                 self.last_alphas = [(index + 0.5) / count for index in range(count)]
                 for index, alpha in enumerate(self.last_alphas, 1):
-                    animation.interpolate(alpha)
+                    if not self._exposes(self.frames + 1):
+                        # a frame with sub-exposures samples the animation itself (_expose)
+                        animation.interpolate(alpha)
                     self._advance(1 / self.fps, timeline=(animation, alpha, count))
                     self._progress(type(animation).__name__, index, count)
                 animation.finish()

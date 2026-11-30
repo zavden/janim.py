@@ -18,7 +18,7 @@ import sys
 
 import numpy as np
 
-from janim import RIGHT, WHITE, Rectangle, Scene, linear, render_frame, render_frame_motion
+from janim import RIGHT, UP, WHITE, ApplyMethod, Rectangle, Scene, Succession, linear, render_frame, render_frame_motion
 from janim.core.colorspace import linear_to_srgb, srgb_to_linear
 
 
@@ -62,6 +62,35 @@ class Still(Scene):
         self.wait(0.1)
 
 
+class Corner(Scene):
+    """Two turns of a Succession, 1 s each: right 2, then up 2 (ApplyMethod makes its target
+    when its turn begins)."""
+
+    def construct(self):
+        self.mover = _bar(0)
+        self.add(self.mover)
+        self.play(
+            Succession(
+                ApplyMethod(self.mover.shift, 2 * RIGHT, rate_func=linear),
+                ApplyMethod(self.mover.shift, 2 * UP, rate_func=linear),
+            ),
+            run_time=2.0,
+        )
+
+
+class _NoDevice:
+    """Stands for the render VM where a test only records what each exposure would show."""
+
+    def __init__(self, width, height):
+        self.shape = (height, width, 3)
+
+    def read(self, rgba=False):
+        return np.zeros(self.shape, dtype=np.uint8)
+
+    def close(self):
+        pass
+
+
 def _offsets(n, shutter):
     return [shutter * ((k + 0.5) / n - 0.5) for k in range(n)]
 
@@ -101,6 +130,26 @@ def test_shutter_wider_than_a_frame():
     image = render_frame_motion(Slide, frame / FPS, n=n, shutter=float(n), fps=FPS, resolution=SIZE)
     positions = [-6 + 12 * (frame - 0.5 + u) / count for u in _offsets(n, float(n))]
     _check(image, _average_of_stills(positions), "shutter=n")
+
+
+def test_exposures_go_forward_through_a_succession():
+    """The exposures of a frame show the animation at their own instants, earliest first. The
+    frame's own alpha used to be applied before them, so the first exposure drove the animation
+    BACKWARDS; a Succession driven back across a turn begins the earlier turn again (here its
+    ApplyMethod made its target from the end of the next turn), and half the exposures of the
+    frame after t = 1.0 showed the bar at (3.97, 2) instead of short of the corner (2, 0).
+    No GPU: the frames are not drawn, the bar's place at each exposure is recorded."""
+    seen = []
+
+    class Recorded(Corner):
+        def _draw_frame(self):
+            self.rv = _NoDevice(self.camera.width, self.camera.height)
+            seen.append(self.mover.get_center()[:2].astype(np.float64))
+
+    frame, count, n, shutter = 30, 60, 8, 1.0
+    render_frame_motion(Recorded, frame / FPS, n=n, shutter=shutter, fps=FPS, resolution=SIZE)
+    wanted = [(4 * (frame - 0.5 + u) / count, 0.0) for u in _offsets(n, shutter)]
+    assert np.allclose(seen, wanted, atol=1e-5), [tuple(np.round(centre, 3)) for centre in seen]
 
 
 def test_the_scene_runs_once():
