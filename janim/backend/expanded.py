@@ -76,11 +76,24 @@ def unit_normal_of(mobject):
     if length > 0:
         return (area / length).astype(np.float32)
     points = mobject.points
-    first = _normalize((points[1] - points[0]).astype(np.float64))
-    second = _normalize((points[2] - points[1]).astype(np.float64))
+    first, second = points[1] - points[0], points[2] - points[1]
+    if not (first.any() and second.any()):
+        # A side of no length has no direction (`_normalize` makes it NaN, and a NaN normal
+        # turns every joint angle NaN: the stroke shader then draws blades at both tips).
+        # `pointwise_become_partial` collapses every curve before `a` onto the start, so a
+        # dash or a `ShowPassingFlash` window begins with such sides: read the first two
+        # segments that HAVE length instead, the pair the same piece cut off by itself
+        # reads here (bit for bit). Fewer than two: no plane to speak of.
+        segments = points[1:] - points[:-1]
+        moving = np.flatnonzero(segments.any(axis=1))
+        if len(moving) < 2:
+            return np.array((0, 0, 1), dtype=np.float32)
+        first, second = segments[moving[0]], segments[moving[1]]
+    first = _normalize(first.astype(np.float64))
+    second = _normalize(second.astype(np.float64))
     cross = np.cross(first, second)
     length = norm(cross)
-    if length < 1e-6:
+    if not length >= 1e-6:
         return np.array((0, 0, 1), dtype=np.float32)
     with np.errstate(invalid="ignore", divide="ignore"):
         return (cross / length).astype(np.float32)
