@@ -88,11 +88,17 @@ def _directional(effect, cg, source):
     if sigma < 0.3:
         return source
     radius, weights = gaussian_weights(sigma)
+    cos, sin = math.cos(effect.angle), math.sin(effect.angle)
+    if cg.flip_y:
+        # A Scene's textures hold the picture top row first, so the scene's angle is −angle on
+        # them. The blur is symmetric in ±step: keep the sign of the larger component, and a
+        # horizontal or vertical smear sums its taps in the same order as before, to the bit.
+        cos, sin = (-cos, sin) if abs(sin) > abs(cos) else (cos, -sin)
     return _one(
         cg,
         "blur",
         source,
-        f0=(math.cos(effect.angle) / cg.width, math.sin(effect.angle) / cg.height),
+        f0=(cos / cg.width, sin / cg.height),
         i0=(radius,),
         weights=weights,
     )
@@ -100,11 +106,13 @@ def _directional(effect, cg, source):
 
 @apply_effect.register(RadialBlur)
 def _radial(effect, cg, source):
+    y = effect.center_point[1] / FRAME_HEIGHT
     return _one(
         cg,
         "zoom",
         source,
-        f0=(0.5 + effect.center_point[0] / FRAME_WIDTH, 0.5 + effect.center_point[1] / FRAME_HEIGHT, effect.strength),
+        # uv.y grows down the picture in a Scene (flip_y), up in render_composition
+        f0=(0.5 + effect.center_point[0] / FRAME_WIDTH, 0.5 - y if cg.flip_y else 0.5 + y, effect.strength),
     )
 
 
@@ -230,17 +238,22 @@ def _wave(effect, cg, source):
         return source
     amplitude = effect.amplitude * cg.ppu
     wavelength = max(effect.wavelength * cg.ppu, 1.0)
+    shift_x = -math.sin(effect.angle) * amplitude / cg.width
+    shift_y = math.cos(effect.angle) * amplitude / cg.height
+    k = math.tau / wavelength
+    phase = effect.phase % math.tau
+    along_x = math.cos(effect.angle) * cg.width
+    along_y = math.sin(effect.angle) * cg.height
+    if cg.flip_y:
+        # A Scene's textures hold the picture top row first: the y components change sign,
+        # and the phase keeps its origin at the picture's bottom-left corner (uv.y = 1 here).
+        shift_y, along_y, phase = -shift_y, -along_y, (phase + k * along_y) % math.tau
     return _one(
         cg,
         "wave",
         source,
-        f0=(
-            -math.sin(effect.angle) * amplitude / cg.width,
-            math.cos(effect.angle) * amplitude / cg.height,
-            math.tau / wavelength,
-            effect.phase % math.tau,
-        ),
-        f1=(math.cos(effect.angle) * cg.width, math.sin(effect.angle) * cg.height),
+        f0=(shift_x, shift_y, k, phase),
+        f1=(along_x, along_y),
     )
 
 

@@ -590,7 +590,11 @@ premultiplied light.
   saturation, hue)`, `Pixelate(size)`, `Vignette(amount, radius, feather)`,
   `Grain(amount, seed, rate, levels)`, `ChromaticAberration(amount)`,
   `Sharpen(amount, sigma=0.05)`, `Wave(amplitude, wavelength, angle, phase)`,
-  `EdgeDetect(amount, color, thickness)`.
+  `EdgeDetect(amount, color, thickness)`. Places and directions are the
+  scene's in every route (a Scene, `render_composition`, `read_layer_rgba`):
+  `center_point` is a point of the frame, `angle` runs counterclockwise from
+  +x, the VHS head-switch band tears the BOTTOM and a positive `CRT` `roll`
+  moves the picture DOWN; noise and pixel grids sit on the texture's pixels.
 - A dial at identity skips the pass (the layer comes out bit for bit), with
   three exceptions: `BoxBlur(0)` still uses one pixel,
   `RadialBlur(0)` still takes its 32 samples, `Bloom(intensity=0)` still runs
@@ -602,8 +606,13 @@ premultiplied light.
   (the registry splices in `sample_a`, `P`, the noise and `unpremult`), and
   one handler `@apply_effect.register(MyEffect)` called as `(effect,
   compositor, source)` that returns the slot it wrote — or `source` itself
-  at identity. Colour work divides by alpha first. `docs/compositor.md` and
-  the lessons of `examples/tutorial/c2_06_shaders` are the complete contract.
+  at identity. Colour work divides by alpha first. `in.uv` is the TEXTURE's
+  coordinate: (0, 0) is the top-left in a Scene, the bottom-left in
+  `render_composition`/`read_layer_rgba` (`P.flip_y` in the shader,
+  `compositor.flip_y` in the handler); `janim_upright_uv(in.uv)` gives y UP in
+  every route and `janim_texture_uv(p)` maps back for sampling.
+  `docs/compositor.md` and the lessons of `examples/tutorial/c2_06_shaders` are
+  the complete contract.
 - Outside a scene: `render_composition(comp, camera, rv=rv, cg=cg)` (RGB, top
   row first) and `read_layer_rgba(layer, camera, rv=rv, cg=cg)`.
 

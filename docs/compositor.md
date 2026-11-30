@@ -92,6 +92,13 @@ Built-in effects sample the nearest edge texel when a filter reaches outside
 the layer image. A blur or bloom touching one side stays on that side.
 Custom shaders registered with `effect_shader` use repeat addressing.
 
+Places and directions are the scene's in every route: `RadialBlur`'s
+`center_point` is a point of the frame, `DirectionalBlur` and `Wave` act
+along `angle` measured counterclockwise from +x, the VHS head-switch band
+tears the bottom of the picture and a positive `CRT` `roll` moves the picture
+down. Noise and pixel grids (`Glitch`'s bands, `Grain`, `Pixelate`'s cells,
+the VHS rows) are laid on the texture's own pixels.
+
 Fields are mutable and can change from an updater. `rate` counts frames.
 Noise mixes the seed with the type name and the scene's frame index; it
 does not consult an external clock. A `current_frame` field receives that
@@ -143,13 +150,23 @@ def posterize(effect, compositor, source):
     )
 ```
 
-Registration adds `sample_a`, `sample_b`, `P`, the noise functions and
-`unpremult`/`luma`. Registering the same name again recompiles it on the
-next use. Built-in names are reserved. Color effects must divide by alpha
-before operating and multiply by it afterward.
+Registration adds `sample_a`, `sample_b`, `P`, the noise functions,
+`unpremult`/`luma` and the orientation helpers. Registering the same name
+again recompiles it on the next use. Built-in names are reserved. Color
+effects must divide by alpha before operating and multiply by it afterward.
+
+`in.uv` is the texture's coordinate, and its rows depend on the route: a
+`Scene` (video, `render_frame`) holds the picture top row first, so uv (0, 0)
+is the top-left corner; `render_composition` (its default `flip_y=False`) and
+`read_layer_rgba` hold it bottom row first. `P.flip_y` is 1 in the first case,
+and `compositor.flip_y` says the same to the handler. An effect with a place
+or a direction works in `janim_upright_uv(in.uv)` — (0, 0) at the bottom-left
+and y up in every route — and samples at `janim_texture_uv(p)`; a point of
+the frame in a handler is `v = 0.5 + y / FRAME_HEIGHT` upright, `1 - v` on the
+texture when `compositor.flip_y` is true.
 
 For use outside `Scene`, `render_composition(comp, camera, rv=rv, cg=cg)`
 returns top-down RGB. `read_layer_rgba(layer, camera, rv=rv, cg=cg)`
-returns straight RGBA, with the bottom row first. The direct path's `flip_y`
-differs from video for vertically asymmetric effects such as VHS; each
-function maintains its own contract.
+returns straight RGBA, with the bottom row first. The effects give the same
+picture through both and through a `Scene`; only noise and pixel grids,
+which follow the texture's rows, differ between the routes.

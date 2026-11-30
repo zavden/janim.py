@@ -99,6 +99,8 @@ class GPUCompositor:
         self.modules = {"quad": self.module}
         self.user_generations = {}
         self.referee = None
+        # the route being drawn: True in a Scene, where every texture holds the picture top row first
+        self.flip_y = False
         self.ppu = self.width / (8.0 * 16 / 9)
         self.pipelines = {}
         self.bind_groups = {}
@@ -242,7 +244,9 @@ class GPUCompositor:
             raise ValueError("a quad cannot read and write the same surface")
         if not self.params.has_room():
             self._flush()
-        slot = self.params.push(quad_params() if params is None else params)
+        params = quad_params() if params is None else params
+        params["flip_y"] = self.flip_y
+        slot = self.params.push(params)
         pipeline = self._pipeline(entry, target.format)
         # Built-ins filter a finite camera image. Registered shaders retain repeat addressing.
         sampler = self._quad_sampler(linear, repeat=entry in _USER_SHADERS)
@@ -454,6 +458,7 @@ class GPUCompositor:
         validate_composition(composition)
         focus_composition(composition, camera)
         tick_effects(composition, frame)
+        self.flip_y = bool(flip_y)
         self.live.clear()
         self._begin()
         try:
@@ -483,6 +488,7 @@ class GPUCompositor:
             raise ValueError("layer camera resolution must match the compositor")
         tick_effects(layer, frame)
         self.ppu = camera.width / camera.frame_width
+        self.flip_y = False
         if self.referee is None:
             self.referee = GPUTarget(self.gpu, self.width, self.height)
             self.rv.stats.objects += 2

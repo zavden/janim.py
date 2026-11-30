@@ -94,6 +94,14 @@ lee el téxel del borde más cercano. Un desenfoque o un halo que toca un lado
 se queda en ese lado. Los shaders registrados con `effect_shader` usan el
 modo de repetición.
 
+Los lugares y las direcciones son los de la escena en todas las rutas: el
+`center_point` de `RadialBlur` es un punto del cuadro, `DirectionalBlur` y
+`Wave` actúan según `angle` medido en sentido antihorario desde +x, la banda
+del cambio de cabezal del VHS rasga la parte de abajo de la imagen y un
+`roll` positivo del `CRT` mueve la imagen hacia abajo. El ruido y las
+rejillas de píxeles (las bandas de `Glitch`, `Grain`, las celdas de
+`Pixelate`, las filas del VHS) se apoyan en los píxeles de la propia textura.
+
 Los campos son mutables y pueden cambiar desde un updater. `rate` cuenta
 frames. El ruido mezcla la semilla con el nombre del tipo y el índice de
 frame de la escena; no consulta un reloj externo. Un campo `current_frame`
@@ -144,13 +152,26 @@ def posterize(effect, compositor, source):
     )
 ```
 
-El registro añade `sample_a`, `sample_b`, `P`, las funciones de ruido y
-`unpremult`/`luma`. Registrar de nuevo el mismo nombre recompila en el
-siguiente uso. Los nombres de fábrica están reservados. Los efectos de
-color deben dividir por alfa antes de operar y multiplicarlo al terminar.
+El registro añade `sample_a`, `sample_b`, `P`, las funciones de ruido,
+`unpremult`/`luma` y las funciones de orientación. Registrar de nuevo el
+mismo nombre recompila en el siguiente uso. Los nombres de fábrica están
+reservados. Los efectos de color deben dividir por alfa antes de operar y
+multiplicarlo al terminar.
+
+`in.uv` es la coordenada de la textura, y el orden de sus filas depende de la
+ruta: una `Scene` (vídeo, `render_frame`) guarda la imagen con la fila de
+arriba primero, así que el uv (0, 0) es la esquina superior izquierda;
+`render_composition` (con su `flip_y=False` por defecto) y `read_layer_rgba`
+la guardan con la fila de abajo primero. `P.flip_y` vale 1 en el primer caso,
+y `compositor.flip_y` le dice lo mismo al handler. Un efecto con un lugar o
+una dirección trabaja en `janim_upright_uv(in.uv)` —(0, 0) abajo a la
+izquierda e y hacia arriba en todas las rutas— y muestrea en
+`janim_texture_uv(p)`; un punto del cuadro en un handler es
+`v = 0.5 + y / FRAME_HEIGHT` derecho, `1 - v` en la textura cuando
+`compositor.flip_y` es verdadero.
 
 Para usos fuera de `Scene`, `render_composition(comp, camera, rv=rv, cg=cg)`
 devuelve RGB de arriba abajo. `read_layer_rgba(layer, camera, rv=rv, cg=cg)`
-devuelve RGBA recto, con la primera fila abajo. El `flip_y` de la ruta
-directa es distinto del vídeo en efectos verticalmente asimétricos como VHS;
-cada función mantiene su propio contrato.
+devuelve RGBA recto, con la primera fila abajo. Los efectos dan la misma
+imagen por las dos y por una `Scene`; solo el ruido y las rejillas de
+píxeles, que siguen las filas de la textura, cambian de una ruta a otra.

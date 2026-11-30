@@ -95,6 +95,7 @@ FOREIGN = {
     # WGSL: the fragment entry points and the spliced helpers of the effect contract
     "QuadOut", "QuadParams", "sample_a", "sample_b", "unpremult", "luma", "janim_noise_px",
     "janim_noise_steps", "janim_frame_step", "seed_plus", "bitcast", "u32", "floor", "vec4",
+    "janim_upright_uv", "janim_texture_uv",
     "fs_posterize", "fs_sparkle", "fn", "let", "var", "location",
     # third parties and tools named in shell lines or prose
     "Wellons", "Loop", "Blinn", "Mesa", "Metal", "Fedora", "Windows", "Linux", "Read", "Claude",

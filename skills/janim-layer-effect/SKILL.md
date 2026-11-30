@@ -62,8 +62,9 @@ reads the layer through `sample_a(in.uv)` (a second texture through
 sixteen `vec4`), which `quad_params(f0=…, f1=…, i0=…, w=…)` fills on the
 Python side. The registry splices
 `janim/backend/wgpu/shaders/inserts/quad_common.wgsl` (the bind group,
-`QuadOut`, `sample_a`/`sample_b`), `noise.wgsl` and `straight.wgsl`
-(`unpremult`, `luma`) in front of your source, so nothing is pasted by hand.
+`QuadOut`, `sample_a`/`sample_b`, `janim_upright_uv`/`janim_texture_uv`),
+`noise.wgsl` and `straight.wgsl` (`unpremult`, `luma`) in front of your
+source, so nothing is pasted by hand.
 Registering the same entry again recompiles it on the next use; a built-in
 entry name is refused with a `ValueError`.
 
@@ -86,7 +87,16 @@ entry name is refused with a `ValueError`.
   return the slot you wrote. The layer's current texture travels as a slot
   index; there is no copy back.
 
-And one with its own units: **`rate` counts FRAMES**, not seconds.
+And two with their own units: **`rate` counts FRAMES**, not seconds, and
+**`in.uv` is the TEXTURE's coordinate**. A Scene holds the picture top row
+first (uv (0, 0) is the top-left, `in.position.y` grows down);
+`render_composition`'s default and `read_layer_rgba` hold it bottom row
+first. A place or a direction — a centre, an angle, "the bottom band" — goes
+through `janim_upright_uv(in.uv)` (y UP in every route) and samples at
+`janim_texture_uv(p)`; with `P.flip_y == 0` both are the identity to the bit.
+A frame point computed in the handler flips with `compositor.flip_y`:
+`v = 0.5 + y / FRAME_HEIGHT`, then `1 - v` when it is true. Noise and pixel
+grids may stay on `in.position`: they are textures, not places.
 
 ## 3 · Randomness, and why `random()` is forbidden
 

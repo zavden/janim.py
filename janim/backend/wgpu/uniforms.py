@@ -41,6 +41,9 @@ QUAD_DTYPE = np.dtype(
         ("f1", "<f4", (4,)),
         ("i0", "<i4", (4,)),
         ("w", "<f4", (64,)),
+        # the route's row order, written by the compositor on every pass (quad_common.wgsl)
+        ("flip_y", "<i4"),
+        ("_pad", "<i4", (3,)),
     ],
 )
 
