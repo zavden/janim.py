@@ -595,6 +595,10 @@ premultiplied light.
   `center_point` is a point of the frame, `angle` runs counterclockwise from
   +x, the VHS head-switch band tears the BOTTOM and a positive `CRT` `roll`
   moves the picture DOWN; noise and pixel grids sit on the texture's pixels.
+  A Gaussian (`Blur`, `Dof`, `Bloom`'s levels, `DirectionalBlur`, `Sharpen`,
+  a mask's `feather`) is the same σ in scene units at every size: past the
+  63-px kernel (σ > 21 px) it runs as a tent and a Gaussian sampled every s
+  px, as exact as one that fits; only `BoxBlur` past 63 px still warns.
 - A dial at identity skips the pass (the layer comes out bit for bit), with
   three exceptions: `BoxBlur(0)` still uses one pixel,
   `RadialBlur(0)` still takes its 32 samples, `Bloom(intensity=0)` still runs

@@ -33,13 +33,11 @@ python examples/demo/12_motion_blur.py   # 1280×720@30, mp4 beside the .py
 Prefix any of these commands with `JANIM_HEADLESS=1` to render on the
 CPU (lavapipe); without it, the native GPU is used.
 
-A warning that may appear at startup (once for each σ that does not fit)
-is not an error: `RuntimeWarning: gaussian-kernel-radius-limit`. The
-compositor kernel computes in full up to a radius of 63 px (σ = 21 px);
-an effect asking for more warns instead of silently accepting it:
-the halo is slightly narrower than requested. Demo 09 at 720p, for
-example, warns three times: its Bloom's 2σ and 4σ levels, and the
-reflection mask's `feather = 0.7` (63 px of σ).
+The compositor's blur pass holds a radius of 63 px (σ = 21 px). A wider
+σ — demo 09's Bloom levels and its reflection mask's `feather = 0.7` at
+720p, for example — runs as a tent and a Gaussian sampled every few pixels
+and comes out as asked; until 2026-11-30 it was cut at 63 px, slightly
+narrower, with a `RuntimeWarning: gaussian-kernel-radius-limit`.
 
 ## Index
 
@@ -82,16 +80,16 @@ reflection mask's `feather = 0.7` (63 px of σ).
   `.animate` on the rim left it stationary. A single `.animate` with
   two chained operations
   (`.scale(90.0, about_point=anchor).set_stroke(opacity=0.0)`) does both.
-- **σ has an honest ceiling**: 0.23 units at 720p (21 px). Demo 05's
-  `Dof` therefore uses `max_sigma=0.23`; requesting 3.0 only produces
-  the warning above and a truncated blur.
-- **A truncated Bloom makes SQUARE halos** (02). The pyramid's 4σ level
-  with `sigma=0.16` requested 58 px, and the kernel cut it at ±63:
-  a truncated Gaussian is almost a box, and a separable H+V box around
-  a bright point is a square. It is unnoticeable on a long stroke,
-  but obvious on the bob. Two-part fix: `sigma=0.055` (all three
-  levels fit) and a `GlowDot` behind the bob, a round per-fragment
-  halo independent of the kernel.
+- **σ had a ceiling** of 0.23 units at 720p (21 px) when these demos
+  were tuned, so demo 05's `Dof` uses `max_sigma=0.23`. A larger one is
+  now a true wider blur, not a truncated one.
+- **A truncated Bloom made SQUARE halos** (02). Before the wide kernel,
+  the pyramid's 4σ level with `sigma=0.16` requested 58 px and the kernel
+  cut it at ±63: a truncated Gaussian is almost a box, and a separable
+  H+V box around a bright point is a square. It was unnoticeable on a long
+  stroke, but obvious on the bob. The demo keeps the fix it got then:
+  `sigma=0.055` (all three levels fit) and a `GlowDot` behind the bob,
+  a round per-fragment halo.
 - **The initial state already drawn** (02). Rod, bobs and spotlight
   are placed at the initial state's positions BEFORE starting the
   integrator: nothing starts at the origin and jumps a frame later.

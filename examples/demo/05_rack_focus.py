@@ -58,9 +58,9 @@ class RackFocus(Scene):
             card(r"G_{\mu\nu} = 8 \pi G \, T_{\mu\nu}", "#F0A045", np.array((1.8, 0.8, DEPTHS[3]), dtype=np.float32)),
             card(r"\Delta S \geq 0", "#FF3D8B", np.array((3.6, 1.7, DEPTHS[4]), dtype=np.float32)),
         ]
-        # σ in scene units: 0.23 is ~21 px at 720p, the largest radius
-        # the compositor kernel computes in full (asking for more only warns
-        # and truncates)
+        # σ in scene units: 0.23 is ~21 px at 720p, what the compositor
+        # kernel held in one pass when this demo was tuned (a larger σ is
+        # just as exact now: it takes a second pass per axis)
         dofs = [Dof(aperture=0.22, max_sigma=0.23) for _ in cards]
 
         title = Text(

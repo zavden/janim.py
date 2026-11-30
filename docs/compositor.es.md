@@ -109,8 +109,16 @@ recibe ese índice automáticamente y requiere un objeto mutable.
 
 Un efecto con sus mandos en identidad omite el pase, con tres excepciones: `BoxBlur(0)` usa al menos un píxel de radio,
 `RadialBlur(0)` ejecuta sus 32 muestras y `Bloom(intensity=0)` ejecuta la
-pirámide y su suma saturante. Los kernels gaussianos y de caja avisan
-cuando el radio pedido supera los 63 píxeles admitidos.
+pirámide y su suma saturante.
+
+Una gaussiana —`Blur`, `Dof`, cada nivel de `Bloom`, `DirectionalBlur`,
+`Sharpen`, el `feather` de una máscara— es el mismo σ en unidades de escena
+a cualquier resolución. El pase de desenfoque admite un radio de 63 píxeles
+(σ hasta 21 px); un σ mayor se calcula como una tienda de 2s − 1 píxeles
+seguida de la gaussiana muestreada cada s píxeles, dos pases que caben en el
+kernel y siguen la curva analítica tan de cerca como uno que cabe (0,3 de un
+nivel de 8 bits en un borde). Un kernel de caja de más de 63 píxeles sigue
+avisando y se recorta.
 
 Un shader propio se registra con `effect_shader`. El handler se registra
 por tipo y recibe la ranura de origen; devuelve esa misma ranura si es
