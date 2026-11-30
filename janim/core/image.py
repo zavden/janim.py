@@ -1,4 +1,8 @@
-"""Raster mobjects: RGBA8, top row first, with immutable shared pixels."""
+"""Raster mobjects: RGBA8, top row first, with pixels shared between copies.
+
+The renderer keeps one texture per pixel array and uploads it again when its
+bytes change, so an array written in place shows in every copy that holds it.
+"""
 
 import json
 import operator

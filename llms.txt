@@ -458,9 +458,12 @@ marker = Dot(ax.c2p(1.0, sin(1.0)), radius=0.09).set_fill(YELLOW)
   `clip_layers(svg)` returns the layers with their masks.
 - `ImageMobject(path_or_array, height=4.0, opacity=1.0)`: an array is
   `(height, width, 3|4)` uint8, row 0 on top; PNG decodes natively, other
-  formats go through ffmpeg. `copy()` SHARES the pixels, so replace them with
-  `set_pixels(new_array)`. Mix images and vectors in a `Group`, never a
-  `VGroup`. `TexturedSurface(surface, image, opacity=1.0)` wraps a mesh.
+  formats go through ffmpeg. `copy()` SHARES the pixels (a write in place
+  shows in every copy); `image.pixels` written in place, or handed again to
+  `set_pixels`, is uploaded again (a CRC-32 of the bytes per drawn image and
+  frame; an RGB array is converted, so write into `image.pixels`). Mix images
+  and vectors in a `Group`, never a `VGroup`. `TexturedSurface(surface,
+  image, opacity=1.0)` wraps a mesh.
 
 ```python
 import numpy as np
