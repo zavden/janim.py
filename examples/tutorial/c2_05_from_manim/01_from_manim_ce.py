@@ -10,9 +10,10 @@ and this engine still disagree:
   2. Colours and opacities read as in CE: `m.set_fill(BLUE, opacity=0.5)`.
   3. `Text` is FreeType text (no Pango), and `Tex`/`MathTex` run LaTeX —
      the only typesetting route.
-  4. `config.frame_rate`, `manim.cfg` and `-ql` do not exist. Settings are
-     `Scene` kwargs (`fps=`, `resolution=`), and the CLI has its own flags
-     (course 1, lesson 2.2).
+  4. `config.frame_rate` and `manim.cfg` do not exist. Settings are `Scene`
+     kwargs (`fps=`, `resolution=`), and the CLI has its own flags (course
+     1, lesson 2.2); its presets `-ql`, `-qm`, `-qh` and `-qk` are CE's sizes
+     and rates (CE's `-qp` is `-qq` here).
   5. `VGroup(*mobs)` and list comprehensions are the same Python as in CE.
 
     python examples/tutorial/c2_05_from_manim/01_from_manim_ce.py

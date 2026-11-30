@@ -33,9 +33,6 @@ An item leaves this file when it is settled.
 - **`apt install python3.14` does not work on Debian 13.** Trixie has no
   `python3.14` package (forky/sid and Ubuntu 26.04 do). The uv note below
   the command covers the case, but the line itself fails as written.
-- **A lesson contradicts the CLI.**
-  `examples/tutorial/c2_05_from_manim/01_from_manim_ce.py` (line 13) says
-  `-ql` does not exist; `bin/janim render … -ql` is a quality preset.
 - **Two languages.** The READMEs come in both; `docs/*.md` and
   `examples/demo/README.md` are Spanish; the code, `llms.txt` and the
   tutorial's README are English. Decide the policy for the documentation.
