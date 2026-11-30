@@ -6,7 +6,36 @@ import numpy as np
 
 from janim.constants import DEFAULT_FONT_SIZE, DOWN, LEFT, RIGHT, UP, WHITE
 from janim.core.mobject import VMobject
-from .text import GL_SIZE_TEXT, Text, text_size
+from .text import GL_SIZE_TEXT, Text, character_ranges, style_pairs, text_size
+
+
+# What the constructor hands to Text for the glyphs, and set_value hands it again.
+_GLYPH_KEYWORDS = (
+    "font", "t2c", "t2w", "fill_color", "fill_opacity", "stroke_color",
+    "stroke_opacity", "stroke_width", "joint_type", "z_index",
+)
+
+
+def _t2c_children(text, t2c, children):
+    """The indices of the glyph children whose characters a t2c pattern names.
+
+    Text makes one child per visible glyph, keyed by its character; a space
+    makes none, so characters and children are walked side by side.
+    """
+    named = dict.fromkeys(
+        index
+        for pattern, _ in style_pairs(t2c)
+        for selected in character_ranges(pattern, text)
+        for index in selected
+    )
+    indices = []
+    child = 0
+    for index, character in enumerate(text):
+        if child < len(children) and character in children[child].keys:
+            if index in named:
+                indices.append(child)
+            child += 1
+    return indices
 
 
 def _tex_unit(unit):
@@ -71,6 +100,7 @@ class DecimalNumber(Text):
         self.unit = unit
         self.edge_to_fix = np.array(edge_to_fix, dtype=np.float32)
         self.integer = bool(integer)
+        self._glyph_config = {name: kwargs[name] for name in _GLYPH_KEYWORDS if name in kwargs}
         size = text_size(size, font_size, GL_SIZE_TEXT, "DecimalNumber")
         super().__init__(
             decimal_string(self.value, self.num_decimal_places, self.include_sign, unit),
@@ -94,6 +124,13 @@ class DecimalNumber(Text):
             self.font_size *= float(factor)
 
     def set_value(self, value):
+        """Rebuild the digits for `value` as the constructor built them.
+
+        The glyphs keep the font, `t2w`, `t2c` and style keywords the number
+        was made with, and the style of its first glyph (so a `set_color` or
+        a fade made since carries over); the characters `t2c` names keep its
+        colours in every new string. `edge_to_fix` stays where it was.
+        """
         uniforms = {
             name: item.copy() if isinstance(item, np.ndarray) else item
             for name, item in self.uniforms.items()
@@ -103,27 +140,52 @@ class DecimalNumber(Text):
         anchor = self.get_bounding_box_point(self.edge_to_fix)
         first = next((mob for mob in self.get_family() if mob.has_points()), None)
         text = decimal_string(value, self.num_decimal_places, self.include_sign, self.unit)
-        fresh = Text(text, size=self.size, color=self.number_color)
+        fresh = Text(text, size=self.size, color=self.number_color, **self._glyph_config)
         _append_tex_unit(fresh, self.unit, self.size, self.number_color)
-        if first is not None:
+        t2c = self._glyph_config.get("t2c")
+        if first is not None and t2c:
+            self._carry_style_keeping_t2c(fresh, text, t2c)
+        elif first is not None:
             fresh.match_style(first)
         fresh.move_to(anchor, aligned_edge=self.edge_to_fix)
         if keys:
             fresh.set_key(*keys)
         if len(self.submobjects) != len(fresh.submobjects):
             self.set_submobjects([child.copy() for child in fresh.submobjects])
+            if first is not None:
+                # become() leaves z_index to the members: the new ones take the first glyph's.
+                for member in self.get_family()[1:]:
+                    member.z_index = first.z_index
         VMobject.become(self, fresh)
         # This internal rebuild recomputes fresh bounding boxes, unlike public copy.
         self.refresh_bounding_box(recurse_down=True)
         for child in self.get_family():
-            child.uniforms.update({
-                name: item.copy() if isinstance(item, np.ndarray) else item
-                for name, item in uniforms.items()
-            })
+            # set_uniforms also puts back the joint_type attribute the renderer reads.
+            child.set_uniforms(uniforms)
             child.depth_test = depth_test
         self.value = float(value)
         self.string = text
         return self
+
+    def _carry_style_keeping_t2c(self, fresh, text, t2c):
+        # The restyle is read from the first glyph t2c does not colour; without
+        # one there is nothing to read it from, and the new glyphs keep the
+        # constructor's style.
+        named = _t2c_children(self.string, t2c, self.submobjects)
+        source = next(
+            (child for index, child in enumerate(self.submobjects) if index not in named and child.has_points()),
+            None,
+        )
+        if source is None:
+            return
+        coloured = [fresh.submobjects[index] for index in _t2c_children(text, t2c, fresh.submobjects)]
+        names = ("fill_rgba", "stroke_rgba", "default_fill_rgba", "default_stroke_rgba")
+        colours = [[getattr(child, name)[..., :3].copy() for name in names] for child in coloured]
+        fresh.match_style(source)
+        # t2c's colours go back on top; opacity and width stay the carried ones.
+        for child, rgbs in zip(coloured, colours):
+            for name, rgb in zip(names, rgbs):
+                getattr(child, name)[..., :3] = rgb
 
     set_number = set_value
 
@@ -143,7 +205,7 @@ class DecimalNumber(Text):
         if isinstance(other, DecimalNumber):
             for name in (
                 "value", "num_decimal_places", "size", "font_size", "number_color",
-                "include_sign", "unit", "integer", "string",
+                "include_sign", "unit", "integer", "string", "font", "_glyph_config",
             ):
                 setattr(self, name, getattr(other, name))
             self.edge_to_fix = other.edge_to_fix.copy()

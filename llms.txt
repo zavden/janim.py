@@ -236,7 +236,9 @@ thing to break when a label grows. Sizes are scene units; the nominal frame is
   (inside a `Succession`, after whatever moved them).
 - Numbers: `DecimalNumber(x, num_decimal_places=2, unit=None,
   include_sign=False, edge_to_fix=LEFT)` with `d.set_value(y)` (the left edge
-  stays; `edge_to_fix=ORIGIN` re-centres), `Integer(n)`,
+  stays; `edge_to_fix=ORIGIN` re-centres; the digits are rebuilt with the
+  `font`, `t2w`, `t2c` and style keywords the number was made with, and keep
+  the first glyph's current style), `Integer(n)`,
   `ChangeDecimalToValue(d, y)`, `ChangingDecimal(d, f)`, `CountInFrom(d, 0)`.
   Text layouts: `Paragraph(*lines, alignment=LEFT)`, `BulletedList(*items)`.
 - `Code(code_string=… | code_file=…, language="python", formatter_style="vim",
