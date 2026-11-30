@@ -131,6 +131,10 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   `tex[1:4]`): the parent keeps its place and the part its draw order. A
   group of roots (`VGroup(a, b)`), or one that brings points or updaters of
   its own, is added and becomes their root, drawn last.
+- Inside a mobject a later child lies over ALL of an earlier one, fill and
+  stroke, as ManimGL's WebGPU renderer draws it (1.7.2 on OpenGL drew all the
+  fills first): a dark thick-stroked copy put first in a `VGroup` is a halo
+  behind its text.
 - Copies: `m.copy()` is deep (an `ImageMobject` shares its pixels);
   `m.become(other)` adopts another's points and style; `m.save_state()` …
   `Restore(m)`; `m.generate_target()` … `MoveToTarget(m)`.

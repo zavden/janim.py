@@ -81,6 +81,64 @@ class DrawCommand:
     texture: object = None
 
 
+def run_commands(record, block, depth, vertices, fills, stencil, cover, texture):
+    """The draws of one run, in the order of its members: each member's fill (a stencil
+    count and a cover), then its stroke, so a later member lies over everything of an
+    earlier one, as a family is drawn in ManimGL.
+
+    The strokes stay batched: the members sit one after another in the arena, so the
+    strokes of consecutive members are ONE instanced draw over their curves, painted in
+    member order. That draw is cut only where a member with a fill follows a member
+    with a stroke: the strokes pending so far go out first, then that fill. A run where no
+    stroke comes before a fill — text (fills alone), a plane or a graph (strokes alone),
+    a filled shape followed by lines — keeps the one draw of all its strokes after all its
+    fills, the commands it always had.
+
+    `fills` False leaves the fills out (a gradient at opacity 0).
+    `depth`: the depth-tested member, alone in its run, keeps fill, z prepass, stroke."""
+    base = record.base
+    commands = []
+
+    def stroke(begin, end):
+        first, instances = (base + begin) // 3, (end - begin) // 3
+        if not instances:
+            return
+        if depth:
+            commands.append(DrawCommand("stroke", True, True, block, record, vertices, instances, first))
+        commands.append(DrawCommand("stroke", depth, False, block, record, vertices, instances, first))
+
+    def fill(offset, count):
+        start = (base + offset) // 3
+        commands.append(DrawCommand(stencil, False, False, block, record, 6, count // 3, start))
+        commands.append(DrawCommand(cover, depth, False, block, record, 6, count // 3, start, texture))
+
+    strokes = any(record.strokes)
+    fills = fills and any(record.fills)
+    if not (fills and strokes):
+        # nothing to interleave: the fills, then one stroke draw
+        if fills:
+            for offset, count, filled in zip(record.offsets, record.counts, record.fills):
+                if filled and count:
+                    fill(offset, count)
+        if strokes:
+            stroke(0, record.n)
+        return commands
+    begin = 0
+    pending = False             # a stroke of the open stretch [begin, …) is still to be drawn
+    for offset, count, filled, stroked in zip(record.offsets, record.counts, record.fills, record.strokes):
+        if filled and count:
+            if pending:
+                stroke(begin, offset)
+                begin = offset
+                pending = False
+            fill(offset, count)
+        if stroked:
+            pending = True
+    if pending:
+        stroke(begin, record.n)
+    return commands
+
+
 def draw_order(mobjects):
     roots = list(dict.fromkeys(mobjects))
     return sorted(roots, key=lambda mob: mob.z_index) if any(mob.z_index != 0 for mob in roots) else roots
@@ -194,22 +252,13 @@ class GPURenderVM:
         if record.commands_key == key:
             self.commands.extend(record.commands)
             return
-        commands = []
-        if any(record.fills):
-            for offset, count, fill in zip(record.offsets, record.counts, record.fills):
-                if not fill or not count:
-                    continue
-                start = (record.base + offset) // 3
-                commands.append(DrawCommand("stencil", False, False, block, record, 6, count // 3, start))
-                commands.append(DrawCommand("cover", first.depth_test, False, block, record, 6, count // 3, start))
+        vertices = 0
         if strokes:
             if record.step_frame_unit != frame_unit:
                 record.step_vertices = 6 * (step_budget(record.sqrt_area, frame_unit) - 1)
                 record.step_frame_unit = frame_unit
             vertices = record.step_vertices
-            if first.depth_test:
-                commands.append(DrawCommand("stroke", True, True, block, record, vertices, record.n // 3, record.base // 3))
-            commands.append(DrawCommand("stroke", first.depth_test, False, block, record, vertices, record.n // 3, record.base // 3))
+        commands = run_commands(record, block, first.depth_test, vertices, True, "stencil", "cover", None)
         record.commands = tuple(commands)
         record.commands_key = key
         self.commands.extend(commands)
@@ -237,22 +286,13 @@ class GPURenderVM:
         if record.commands_key == key:
             self.commands.extend(record.commands)
             return
-        commands = []
-        if fills:
-            for offset, count, fill in zip(record.offsets, record.counts, record.fills):
-                if not fill or not count:
-                    continue
-                start = (record.base + offset) // 3
-                commands.append(DrawCommand("stencil_grad", False, False, block, record, 6, count // 3, start))
-                commands.append(DrawCommand("cover_grad", first.depth_test, False, block, record, 6, count // 3, start, texture))
+        vertices = 0
         if strokes:
             if record.step_frame_unit != frame_unit:
                 record.step_vertices = 6 * (step_budget(record.sqrt_area, frame_unit) - 1)
                 record.step_frame_unit = frame_unit
             vertices = record.step_vertices
-            if first.depth_test:
-                commands.append(DrawCommand("stroke", True, True, block, record, vertices, record.n // 3, record.base // 3))
-            commands.append(DrawCommand("stroke", first.depth_test, False, block, record, vertices, record.n // 3, record.base // 3))
+        commands = run_commands(record, block, first.depth_test, vertices, fills, "stencil_grad", "cover_grad", texture)
         record.commands = tuple(commands)
         record.commands_key = key
         self.commands.extend(commands)
