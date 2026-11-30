@@ -158,7 +158,9 @@ class DecimalNumber(Text):
             fresh.match_style(first)
         fresh.move_to(anchor, aligned_edge=self.edge_to_fix)
         if keys:
-            fresh.set_key(*keys)
+            fresh.set_key(keys[0])
+            for key in keys[1:]:
+                fresh.add_key(key)
         if len(self.submobjects) != len(fresh.submobjects):
             self.set_submobjects([child.copy() for child in fresh.submobjects])
             if first is not None:

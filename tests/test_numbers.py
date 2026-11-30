@@ -146,6 +146,17 @@ def test_set_value_keeps_the_style_keywords():
     assert all(member.joint_type == "bevel" for member in later.get_family()), "the renderer reads this attribute"
 
 
+def test_set_value_keeps_every_key():
+    """A number with two keys keeps both across set_value. It used to raise TypeError
+    (`fresh.set_key(*keys)`: set_key takes one key); one key always worked."""
+    number = DecimalNumber(1, key="a")
+    number.add_key("b")
+    number.set_value(12)
+    assert number.get_keys() == ["a", "b"] and number.string == "12.00", (number.get_keys(), number.string)
+    single = DecimalNumber(1, key="a").set_value(2)
+    assert single.get_keys() == ["a"], single.get_keys()
+
+
 def test_a_default_number_is_rebuilt_as_before():
     number = DecimalNumber(9.9, num_decimal_places=1, size=0.6)
     number.set_value(10.0)
