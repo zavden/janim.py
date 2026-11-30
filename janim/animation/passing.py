@@ -38,6 +38,7 @@ class FlashAround(VShowPassingFlash):
         outline = SurroundingRectangle(mobject, buff=buff)
         outline.set_stroke(color=color, width=stroke_width).set_fill(opacity=0)
         super().__init__(outline, time_width=time_width, **kwargs)
+        self.drawn_with = mobject
 
 
 class FlashUnder(VShowPassingFlash):
@@ -47,6 +48,7 @@ class FlashUnder(VShowPassingFlash):
             time_width=time_width,
             **kwargs,
         )
+        self.drawn_with = mobject
 
 
 class ShowCreationThenDestruction(ShowCreation):

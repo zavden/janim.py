@@ -55,6 +55,18 @@ masks, and finally cameras and windows that were not already in those lists.
 only empties roots. `describe(scene)` shows the layer and mask tree alongside
 the roots.
 
+What the scene adds is drawn only when a layer holds it. What an animation
+builds for itself — the outline of `Circumscribe` or `FlashAround`, the lines
+of `Flash`, the copies of `TransformFromCopy`, `FadeTransform` or
+`TransformMatchingTex` — joins the first layer that draws the mobject it
+decorates, after that layer's content, while the animation runs (a remover
+takes it out again; `TransformFromCopy` leaves its target in its place). A
+point target goes to the top plain layer (no effect, mask, matte, window or
+camera of its own, normal blend, full opacity), and when there is none the
+animation warns. Nothing is placed when a layer already holds it, so a scene
+that files its own additions in layers keeps its choice. A custom animation
+names the mobject it decorates in `self.drawn_with` (`None` for a point).
+
 | Effect | Main parameters | Unit |
 |---|---|---|
 | `Blur(sigma, in_pixels=False)` | sigma | Scene units, or explicit pixels |

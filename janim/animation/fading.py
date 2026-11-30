@@ -142,6 +142,7 @@ class FadeTransform(_FunctionalTransform):
         super().__init__(group, make_target, make_start, **kwargs)
         self.source = mobject
         self.real_target = target_mobject
+        self.drawn_with = mobject
 
     def begin(self):
         self.source.set_opacity(0)

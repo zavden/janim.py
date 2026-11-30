@@ -31,7 +31,10 @@ class Glow(Scene):
 A mounted composition decides what is DRAWN. The scene's roots (`self.add`,
 `self.play`) still receive their updaters, but the picture comes from the
 layers only: **a mobject that is in no `Layer` is updated and never drawn**
-(measured). `play` on a mobject that lives in a layer works as usual;
+(measured). What an animation builds for itself — the outline of
+`Circumscribe`, the lines of `Flash`, the copies of `TransformFromCopy` —
+joins the first layer that draws what it decorates while it runs (a point:
+the top plain layer). `play` on a mobject that lives in a layer works as usual;
 `remove` and the replacement animations walk nested layers; `describe(self)`
 prints the layer and mask tree beside the roots.
 

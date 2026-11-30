@@ -79,6 +79,78 @@ def shown_through_parents(mob, known, roots):
     return drawn
 
 
+_UNANCHORED = object()
+
+
+def companions(animation):
+    """(mobject, anchor) for each mobject an animation builds for itself.
+
+    Such an animation names in `drawn_with` the mobject its own outline,
+    lines, copies or disc are drawn with (`Circumscribe`'s target, the source
+    of `TransformFromCopy`), or None for a point.
+    """
+    result = {}
+    pending = [animation]
+    while pending:
+        anim = pending.pop()
+        anchor = getattr(anim, "drawn_with", _UNANCHORED)
+        if anchor is not _UNANCHORED:
+            for leaf in leaf_animations(anim):
+                result.setdefault(leaf.mobject, anchor)
+        elif isinstance(anim, AnimationGroup):
+            pending.extend(reversed(anim.animations))
+    return list(result.items())
+
+
+def drawing_layers(composition, plain=True):
+    """(layer, plain) for each layer whose content is drawn, bottom to top.
+
+    The layer after a matte is that matte's coverage, not picture. `plain`
+    means drawn as the direct path would draw it: in the scene's camera, with
+    no effect, mask, matte or window, normal blend and full opacity.
+    """
+    from janim.core.compositor_types import Composition
+
+    layers = composition.layers
+    index = 0
+    while index < len(layers):
+        layer = layers[index]
+        index += 1
+        if layer.content is None:
+            continue
+        if layer.matte is not None:
+            index += 1
+        open_layer = (
+            plain
+            and not layer.effects
+            and layer.blend == "normal"
+            and layer.opacity == 1.0
+            and layer.matte is None
+            and layer.mask is None
+            and layer.camera is None
+            and layer.window is None
+        )
+        if isinstance(layer.content, Composition):
+            yield from drawing_layers(layer.content, open_layer)
+        else:
+            yield layer, open_layer
+
+
+def home_layer(composition, anchor):
+    """The first layer that draws `anchor` (or a part of it); else the top plain layer."""
+    layers = list(drawing_layers(composition))
+    if isinstance(anchor, Mobject):
+        family = anchor.get_family()
+        for layer, _ in layers:
+            drawn = family_lookup(layer.content)
+            if any(member in drawn for member in family):
+                return layer
+    for layer, plain in reversed(layers):
+        if plain:
+            return layer
+    return None
+
+
 def selection(value, name):
     if value is None:
         return value
@@ -170,6 +242,7 @@ class Scene:
         self.rv = None
         self.pipeline = None
         self.composition = None
+        self._companions = {}
         self.cg = None
         self.preview = bool(preview)
         self.window = None
@@ -295,6 +368,11 @@ class Scene:
     def replace(self, mobject, *replacements):
         found = False
         if self.composition is not None:
+            if mobject in self._companions:
+                # The copy play put in a layer gives way to the target, unless a layer
+                # draws that target already: never a second copy, never a move.
+                drawn = family_lookup([mob for layer, _ in drawing_layers(self.composition) for mob in layer.content])
+                replacements = [mob for mob in replacements if mob not in drawn]
             for members in self.composition.content_lists():
                 if mobject in members:
                     index = members.index(mobject)
@@ -351,6 +429,35 @@ class Scene:
                 known.update(members)
         if pending:
             self.add(*pending)
+
+    def _show_companions(self, animation):
+        """With a composition, put what an animation builds for itself in the layer of what it decorates.
+
+        The rule that the layers decide what is drawn still holds for what the
+        scene adds; only a mobject that no layer draws yet is placed (a scene
+        that files its additions in layers itself has placed it already).
+        """
+        if self.composition is None:
+            return
+        pairs = companions(animation)
+        if not pairs:
+            return
+        placed = family_lookup([mob for members in self.composition.content_lists() for mob in members])
+        for mob, anchor in pairs:
+            if mob in placed:
+                continue
+            layer = home_layer(self.composition, anchor)
+            if layer is None:
+                warnings.warn(
+                    f"{type(animation).__name__} draws a {type(mob).__name__} of its own, but the composition has no "
+                    "layer to draw it in: add a plain Layer, or put the mobject in one before play",
+                    RuntimeWarning,
+                    stacklevel=3,
+                )
+                continue
+            layer.content.append(mob)
+            placed.update(family_lookup([mob]))
+            self._companions[mob] = None
 
     def update_mobjects(self, dt):
         self._check_open()
@@ -459,6 +566,7 @@ class Scene:
             self._add_animated(animation)
             bind_stage(animation, self)
             animation.begin()
+            self._show_companions(animation)
             if self.skipping:
                 animation.finish()
                 self.t += count / self.fps
@@ -472,6 +580,7 @@ class Scene:
                 animation.finish()
             animation.clean_up_from_scene(self)
         finally:
+            self._companions.clear()
             self._active_play = False
         return self
 

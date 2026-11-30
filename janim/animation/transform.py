@@ -165,6 +165,7 @@ class ReplacementTransform(Transform):
 class TransformFromCopy(ReplacementTransform):
     def __init__(self, mobject, target_mobject, **kwargs):
         super().__init__(animation_copy(mobject), target_mobject, **kwargs)
+        self.drawn_with = mobject
 
 
 class MoveToTarget(Transform):

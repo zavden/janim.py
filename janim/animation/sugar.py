@@ -50,6 +50,7 @@ class CircleIndicate(Succession):
         circle = Circle(radius=0.5 * math.sqrt(width * width + height * height) * scale_factor)
         circle.set_stroke(color=color, width=3).set_fill(opacity=0).move_to(mobject.get_center())
         super().__init__(ShowCreation(circle, run_time=run_time / 2), FadeOut(circle, run_time=run_time / 2), **kwargs)
+        self.drawn_with = mobject
 
 
 class Broadcast(LaggedStart):
@@ -78,6 +79,7 @@ class Broadcast(LaggedStart):
                 ring.scale(1e-3)
             animations.append(_FunctionalTransform(ring, lambda target=target: target, remover=True, run_time=run_time / 2))
         super().__init__(*animations, lag_ratio=lag_ratio, run_time=run_time, **kwargs)
+        self.drawn_with = mobject
 
 
 BroadcastRipple = Broadcast

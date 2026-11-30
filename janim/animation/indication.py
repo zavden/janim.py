@@ -40,6 +40,7 @@ class FocusOn(_FunctionalTransform):
             return disc(FRAME_X_RADIUS + FRAME_Y_RADIUS, 0)
 
         super().__init__(start(), lambda: disc(0, opacity), start, run_time=run_time, **{"remover": True, **kwargs})
+        self.drawn_with = target if isinstance(target, Mobject) else None
 
 
 class Flash(AnimationGroup):
@@ -65,6 +66,7 @@ class Flash(AnimationGroup):
         super().__init__(*(ShowCreationThenFadeOut(line, run_time=run_time) for line in lines), run_time=run_time, **kwargs)
         self.mobject = VGroup(*lines)
         self.remover = True
+        self.drawn_with = target if isinstance(target, Mobject) else None
 
 
 class Circumscribe(ShowCreationThenFadeOut):
@@ -81,6 +83,7 @@ class Circumscribe(ShowCreationThenFadeOut):
         super().__init__(outline, run_time=run_time, **kwargs)
         self.mobject = outline
         self.remover = True
+        self.drawn_with = mobject
 
 
 class Wiggle(Animation):
@@ -143,6 +146,7 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
         if not flashes:
             raise ValueError("every segment has a time width of 0; give n_segments > 1 or a positive time_width")
         super().__init__(*flashes)
+        self.drawn_with = vmobject
 
 
 class FlashyFadeIn(AnimationGroup):
@@ -153,9 +157,11 @@ class FlashyFadeIn(AnimationGroup):
         outline.set_fill(opacity=0)
         outline.set_stroke(width=stroke_width, opacity=1)
         rate_func = kwargs.get("rate_func", smooth)
+        flash = VShowPassingFlash(outline, time_width=time_width)
+        flash.drawn_with = vmobject
         super().__init__(
             FadeIn(vmobject, rate_func=squish_rate_func(rate_func, fade_lag, 1)),
-            VShowPassingFlash(outline, time_width=time_width),
+            flash,
             **kwargs,
         )
 
@@ -181,6 +187,7 @@ class AnimationOnSurroundingRectangle(AnimationGroup):
             stroke_width=stroke_width,
         )
         super().__init__(self.RectAnimationType(self.rectangle, **kwargs))
+        self.drawn_with = mobject
 
     def begin(self):
         self.rectangle.move_to(self.surrounded)

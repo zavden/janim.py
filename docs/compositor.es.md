@@ -55,6 +55,19 @@ ventanas que aún no estaban en esas listas. `remove` y los reemplazos de
 animación recorren también las capas anidadas. `clear` solo vacía raíces.
 `describe(scene)` muestra el árbol de capas y máscaras además de las raíces.
 
+Lo que añade la escena se dibuja solo si una capa lo contiene. Lo que una
+animación construye para sí — el contorno de `Circumscribe` o `FlashAround`,
+las líneas de `Flash`, las copias de `TransformFromCopy`, `FadeTransform` o
+`TransformMatchingTex` — entra en la primera capa que dibuja el mobject al que
+acompaña, tras el contenido de esa capa, mientras dura la animación (una que
+retira su mobject lo saca otra vez; `TransformFromCopy` deja su destino en su
+lugar). Un destino que es un punto va a la capa simple más alta (sin efectos,
+máscara, matte, ventana ni cámara propia, mezcla normal y opacidad plena), y
+si no hay ninguna la animación avisa. No se coloca nada que una capa ya
+contenga, así que una escena que archiva sus añadidos en capas conserva su
+elección. Una animación propia nombra el mobject al que acompaña en
+`self.drawn_with` (`None` para un punto).
+
 | Efecto | Parámetros principales | Unidad |
 |---|---|---|
 | `Blur(sigma, in_pixels=False)` | sigma | Escena, o píxeles explícitos |

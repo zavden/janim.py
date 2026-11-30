@@ -8,6 +8,13 @@ Run it directly (`python tests/test_scene_staging.py`) or with pytest.
   under the re-drawn glass. A group made only of parts that roots already draw
   is now left out, as ManimGL's `begin_animations` does; a group that gathers
   roots, or brings points or updaters of its own, is still added.
+- With a mounted `Composition`, what an animation builds for itself
+  (`Circumscribe`'s outline, `Flash`'s lines, the copies of `TransformFromCopy`
+  or `TransformMatchingShapes`) was in no layer and never drawn. It now joins
+  the first layer that draws what it decorates (the top plain layer for a
+  point), for the length of the animation. What the scene adds is still drawn
+  only when a layer holds it, and a scene that files its additions in layers
+  itself (the series' `LessonScene`) is left alone: nothing is drawn twice.
 
 No GPU: the scenes are driven directly with `capture_t` far ahead, so no frame
 is ever drawn.
@@ -127,6 +134,174 @@ def test_fading_out_a_part_still_removes_it():
     scene.play(FadeOut(text["a"]), run_time=0.2)
     members = family_lookup(scene.mobjects)
     assert first not in members and second in members
+
+
+# ---- a mounted composition -------------------------------------------------------------------
+
+INDICATIONS = (
+    ("Circumscribe", lambda target: Circumscribe(target)),
+    ("FlashAround", lambda target: FlashAround(target)),
+    ("FlashUnder", lambda target: FlashUnder(target)),
+    ("Flash", lambda target: Flash(target)),
+    ("FocusOn", lambda target: FocusOn(target)),
+    ("ShowPassingFlashAround", lambda target: ShowPassingFlashAround(target)),
+    ("ShowCreationThenFadeAround", lambda target: ShowCreationThenFadeAround(target)),
+    ("ShowCreationThenDestructionAround", lambda target: ShowCreationThenDestructionAround(target)),
+    ("CircleIndicate", lambda target: CircleIndicate(target)),
+    ("Broadcast", lambda target: Broadcast(target, n=2, run_time=0.6)),
+    ("ShowPassingFlashWithThinningStrokeWidth", lambda target: ShowPassingFlashWithThinningStrokeWidth(target, n_segments=3)),
+)
+
+
+def _two_layers():
+    below, target = Square().shift(LEFT * 3), Square(fill_opacity=0.5)
+    composition = Composition(Layer(target), Layer(below))
+    return composition, target, below
+
+
+def test_indications_draw_in_the_layer_of_their_target():
+    for name, make in INDICATIONS:
+        scene = _scene()
+        composition, target, below = _two_layers()
+        scene.use_composition(composition)
+        top, bottom = composition.layers
+        animation = make(target)
+        seen = []
+        scene.frame_hook = lambda s: seen.append([mob for mob in top.content if mob is not target])
+        scene.play(animation, run_time=0.6)
+        extras = [mob for frame in seen for mob in frame]
+        assert extras and all(any(m.has_points() for m in mob.get_family()) for mob in extras), f"{name}: nothing of its own in the target's layer"
+        assert bottom.content == [below], f"{name}: the other layer changed"
+        assert top.content == [target], f"{name}: left {top.content} behind"
+
+
+def test_flashy_fade_in_places_its_flash_not_the_mobject():
+    scene = _scene()
+    target = Square()
+    layer = Layer(target)
+    scene.use_composition(Composition(layer))
+    seen = []
+    scene.frame_hook = lambda s: seen.append(len(layer.content))
+    scene.play(FlashyFadeIn(target), run_time=0.4)
+    assert max(seen) == 2 and layer.content == [target], (seen, layer.content)
+
+
+def test_a_flash_at_a_point_goes_to_the_top_plain_layer():
+    scene = _scene()
+    plain, masked, blurred = Layer(Square()), Layer(Circle(), mask=Mask(Square())), Layer(Circle(), effects=[Blur(0.1)])
+    scene.use_composition(Composition(plain, masked, blurred))
+    seen = []
+    scene.frame_hook = lambda s: seen.append((len(plain.content), len(masked.content), len(blurred.content)))
+    scene.play(Flash(ORIGIN), run_time=0.4)
+    assert seen[0] == (1 + 12, 1, 1), seen[0]
+    assert (len(plain.content), len(masked.content), len(blurred.content)) == (1, 1, 1)
+
+
+def test_a_flash_with_no_layer_to_go_to_warns():
+    scene = _scene()
+    scene.use_composition(Composition(Layer(Square(), mask=Mask(Circle()))))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        scene.play(Flash(ORIGIN), run_time=0.2)
+    assert any("no layer to draw it in" in str(item.message) for item in caught), [str(item.message) for item in caught]
+
+
+def test_a_matte_coverage_layer_is_not_a_home():
+    scene = _scene()
+    target = Square()
+    picture, coverage = Layer(Circle(), matte="alpha"), Layer(target)
+    scene.use_composition(Composition(picture, coverage, Layer(Circle().shift(RIGHT))))
+    top = scene.composition.layers[2]
+    seen = []
+    scene.frame_hook = lambda s: seen.append(len(top.content))
+    scene.play(Circumscribe(target), run_time=0.4)
+    assert coverage.content == [target] and max(seen) == 2, (coverage.content, seen)
+
+
+def test_copies_of_transforms_draw_where_their_source_is():
+    scene = _scene()
+    source, other = Square(fill_opacity=1), Circle().shift(RIGHT * 3)
+    layer = Layer(source)
+    scene.use_composition(Composition(layer, Layer(other)))
+    target = Circle().shift(DOWN * 2)
+    seen = []
+    scene.frame_hook = lambda s: seen.append(len(layer.content))
+    scene.play(TransformFromCopy(source, target), run_time=0.4)
+    assert max(seen) == 2, seen
+    assert layer.content == [source, target], "TransformFromCopy leaves its target where the copy was"
+
+    scene = _scene()
+    source = Text("ab")
+    layer = Layer(source)
+    scene.use_composition(Composition(layer))
+    seen = []
+    scene.frame_hook = lambda s: seen.append(len(layer.content))
+    scene.play(TransformMatchingShapes(source, Text("ba").shift(DOWN)), run_time=0.4)
+    assert max(seen) == 2 and len(layer.content) == 1 and layer.content[0] is not source, (seen, layer.content)
+
+    scene = _scene()
+    source = Square()
+    layer = Layer(source)
+    scene.use_composition(Composition(layer))
+    seen = []
+    scene.frame_hook = lambda s: seen.append(len(layer.content))
+    scene.play(FadeTransform(source, Circle()), run_time=0.4)
+    assert max(seen) == 2 and len(layer.content) == 1, (seen, layer.content)
+
+
+def test_a_target_a_layer_holds_already_is_not_drawn_twice():
+    scene = _scene()
+    source, target = Square(), Circle().shift(RIGHT * 3)
+    first, second = Layer(source), Layer(target)
+    scene.use_composition(Composition(first, second))
+    seen = []
+    scene.frame_hook = lambda s: seen.append(len(first.content))
+    scene.play(TransformFromCopy(source, target), run_time=0.4)
+    assert max(seen) == 2, "the copy is drawn while it moves"
+    assert first.content == [source] and second.content == [target], (first.content, second.content)
+
+
+def test_what_the_scene_adds_still_needs_a_layer():
+    scene = _scene()
+    layer = Layer(Square())
+    scene.use_composition(Composition(layer))
+    new = Circle()
+    scene.play(FadeIn(new), run_time=0.2)
+    assert new not in _drawn(layer) and new in scene.mobjects
+
+
+class FilingScene(Scene):
+    """Files every addition in its top layer, as the series' LessonScene does."""
+
+    def add(self, *mobjects, recurse=True):
+        super().add(*mobjects, recurse=recurse)
+        if self.composition is not None:
+            top = self.composition.layers[-1].content
+            for mob in mobjects:
+                if mob not in top:
+                    top.append(mob)
+        return self
+
+
+def test_a_scene_that_files_its_additions_is_left_alone():
+    scene = _scene(FilingScene)
+    target = Square()
+    first, second = Layer(target), Layer(Circle())
+    scene.use_composition(Composition(first, second))
+    seen = []
+    scene.frame_hook = lambda s: seen.append((len(first.content), len(second.content)))
+    scene.play(Circumscribe(target), run_time=0.4)
+    assert set(seen) == {(1, 2)}, seen
+
+
+def test_without_a_composition_nothing_changes():
+    scene = _scene()
+    target = Square()
+    scene.add(target)
+    seen = []
+    scene.frame_hook = lambda s: seen.append(len(s.mobjects))
+    scene.play(Circumscribe(target), run_time=0.4)
+    assert set(seen) == {3} and scene.mobjects == [scene.frame, target]
 
 
 

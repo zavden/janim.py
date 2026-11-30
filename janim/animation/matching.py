@@ -210,6 +210,7 @@ class TransformMatchingTex(Animation):
         parts, and with `copy_in_begin` it runs again in `begin`, where an
         animation takes its snapshot (a Succession may begin it much later)."""
         self.to_remove, self.to_add = source, target
+        self.drawn_with = source
         self._plan = (make, source_orphans, target_orphans, rate_func)
         self._copy_in_begin = copy_in_begin
         self._group_kwargs = dict(kwargs)
