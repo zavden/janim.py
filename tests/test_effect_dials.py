@@ -1,7 +1,9 @@
-"""A master dial is a master dial.
+"""A master dial is a master dial, and a typo fails early.
 
 * `VHS.intensity` scales `chroma_bleed` like every other part of the tape: up to
   ef2c00b the colour smear came in at full strength at intensity 0.01.
+* `Layer(blend=...)` refuses an unknown blend mode when it is built, with the list
+  of modes; up to ef2c00b the error came at the first frame.
 
 Measured on radv at 640×360 (2026-11-30).
 """
@@ -17,10 +19,12 @@ from janim import (
     Composition,
     Layer,
     Rectangle,
+    Square,
     Text,
     VGroup,
 )
 from janim.backend import render_composition, setup_compositor, setup_render_vm
+from janim.core.compositor_types import BLEND_MODES
 
 W, H = 640, 360
 FW = 8.0 * 16 / 9
@@ -66,6 +70,24 @@ def test_vhs_chroma_bleed_follows_intensity():
     strong, _ = _frame_and_passes([vhs(1.0, 0.3)])
     assert np.abs(faint.astype(int) - plain).max() <= 1
     assert np.abs(strong.astype(int) - plain).max() > 40
+
+
+def test_unknown_blend_mode_fails_when_the_layer_is_built():
+    for blend in ("lighten", "Add", None, ["add"]):
+        try:
+            Layer(Square(), blend=blend)
+        except ValueError as error:
+            assert all(mode in str(error) for mode in BLEND_MODES), str(error)
+        else:
+            raise AssertionError(f"blend={blend!r} was accepted")
+    for blend in BLEND_MODES:
+        assert Layer(Square(), blend=blend).blend == blend
+    try:
+        Layer(effects=[], blend="add")                      # an adjustment layer keeps its own message
+    except ValueError as error:
+        assert "adjustment layer" in str(error), str(error)
+    else:
+        raise AssertionError("an adjustment layer accepted blend='add'")
 
 
 def main():

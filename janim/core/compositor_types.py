@@ -119,6 +119,8 @@ class Layer:
             ):
                 if value != default:
                     raise ValueError(f"an adjustment layer cannot carry {name}={value!r}")
+        elif not isinstance(blend, str) or blend not in BLEND_MODES:
+            raise ValueError(f"unknown blend mode {blend!r}; use {', '.join(BLEND_MODES)}")
         precomp = len(mobjects) == 1 and isinstance(mobjects[0], Composition)
         if not precomp and any(not isinstance(mob, Mobject) for mob in mobjects):
             raise TypeError("Layer content must consist of Mobjects")

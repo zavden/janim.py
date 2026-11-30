@@ -562,7 +562,8 @@ premultiplied light.
   — is drawn only when a layer holds it.
 - `Layer(*mobjects, blend="normal", opacity=1.0, effects=[…], mask=None,
   matte=None, camera=None, window=None)` with the blends `"normal"`, `"add"`,
-  `"multiply"`, `"screen"`, `"overlay"`. `Layer(composition)` is a PRECOMP
+  `"multiply"`, `"screen"`, `"overlay"` (any other name is a `ValueError` when
+  the `Layer` is built). `Layer(composition)` is a PRECOMP
   (blur the result of a blend); `Layer(effects=[…])` with no content is an
   ADJUSTMENT layer that grades everything below it; `matte="alpha"`,
   `"luma"`, `"alpha_inv"` or `"luma_inv"` consumes the NEXT layer as coverage:

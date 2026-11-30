@@ -47,8 +47,9 @@ prints the layer and mask tree beside the roots.
 `Layer(*mobjects, blend="normal", opacity=1.0, effects=[…], mask=None,
 matte=None, camera=None, window=None)`
 
-- Blends: `"normal"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`. Layer
-  opacity multiplies the finished image, unlike a mobject's.
+- Blends: `"normal"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`; any
+  other name is a `ValueError` when the `Layer` is built. Layer opacity
+  multiplies the finished image, unlike a mobject's.
 - `Layer(composition)` is a PRECOMP: blur the RESULT of a blend, or give a
   group its own accumulators.
 - `Layer(effects=[…])` with no content is an ADJUSTMENT layer that grades

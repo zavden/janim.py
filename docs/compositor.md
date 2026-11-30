@@ -30,7 +30,8 @@ class LayerExample(Scene):
         self.wait()
 ```
 
-Blend modes are `normal`, `add`, `multiply`, `screen` and `overlay`.
+Blend modes are `normal`, `add`, `multiply`, `screen` and `overlay`; any
+other name is a `ValueError` when the `Layer` is built.
 Layer opacity multiplies its finished image. `Layer(composition)` nests a
 composition with its own accumulators; `Layer(effects=[...])` applies its
 effects to the composite below. An adjustment layer only carries effects:

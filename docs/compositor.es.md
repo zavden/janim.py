@@ -30,7 +30,8 @@ class LayerExample(Scene):
         self.wait()
 ```
 
-Los modos de mezcla son `normal`, `add`, `multiply`, `screen` y `overlay`.
+Los modos de mezcla son `normal`, `add`, `multiply`, `screen` y `overlay`;
+cualquier otro nombre es un `ValueError` al construir la `Layer`.
 La opacidad de capa multiplica su imagen terminada. `Layer(composition)`
 anida una composición con acumuladores propios; `Layer(effects=[...])`
 aplica sus efectos a lo compuesto debajo. Una capa de ajuste solo lleva
