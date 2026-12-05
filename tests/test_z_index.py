@@ -2,18 +2,23 @@
 
 Run it directly (`python tests/test_z_index.py`) or with pytest.
 
-This locks a DESIGN, not a fix (finding E10 of 2026-11-30: "lowering a halo's z sends it
-under the grid too"). `set_z_index` is recursive, as in ManimGL and ManimCE, and the
-renderer sorts the ROOTS by z, stably: a root halo at z = -1 goes under every root at
-z = 0, the grid added before it included. That is what CE does: CE 0.22.0, measured on
-itself (2026-11-30, `extract_mobject_family_members(use_z_index=True)`), draws
-[halo, grid, text]; the ManimGL fork sorts the same way (`Renderer.resolve`).
+This locks a DESIGN, not a fix: lowering a halo's z sends it under the grid too.
+`set_z_index` is recursive, as in ManimGL and ManimCE, and the renderer sorts the ROOTS
+by z, stably, whenever it draws: a root halo at z = -1 goes under every root at z = 0,
+the grid added before it included. That is what CE does: CE 0.22.0, measured on itself
+(2026-11-30, `extract_mobject_family_members(use_z_index=True)`), draws
+[halo, grid, text]; ManimGL's post-WebGPU renderer (`Renderer.resolve`) sorts the same
+flattened list. ManimGL 1.7, the version Janim ports, sorts only the roots, and only when
+something is added (`scene.add`, scene.py:339-341 at 08c5586e), and it reads no child's z.
+Measured on it (2026-12-05, its render groups): the halo lowered before `add` draws
+[halo, grid, text], lowered after `add` it stays [grid, text, halo].
 
-Where Janim departs from both, on purpose: inside a root the sort is per parent, so a
-child's z orders it among its SIBLINGS only. CE sorts one flattened list, so a child at
-z = -1 also goes under the other roots ([halo, grid, text]) and a child at z = +1 over
-them ([b, c, a]); Janim draws [grid, halo, text] and [b, a, c]. The lessons c1_01/06 and
-c3_01/07 lift one child of a group this way.
+Where Janim departs from CE and post-WebGPU GL, on purpose: inside a root the sort is per
+parent, so a child's z orders it among its SIBLINGS only. CE sorts one flattened list, so
+a child at z = -1 also goes under the other roots ([halo, grid, text]) and a child at
+z = +1 over them ([b, c, a]); Janim draws [grid, halo, text] and [b, a, c], and GL 1.7,
+which ignores a child's z, draws [grid, halo, text] and [a, b, c]. The lessons c1_01/06
+and c3_01/07 lift one child of a group this way.
 
 No GPU (the draw order is read, nothing is drawn).
 """
