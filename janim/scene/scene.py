@@ -549,8 +549,10 @@ class Scene:
         that instant (dt reaches them in pieces) and the playing animation sampled
         that much earlier. `play` leaves the animation at the previous frame's alpha
         for such a frame, so it only ever moves forward here: a Succession driven
-        back across a turn would begin that turn again. The frame then ends in the
-        state a plain advance leaves.
+        back across a turn would begin that turn again. The frame then ends at its
+        own clock with the animation at its own alpha; the updaters got the same
+        total dt in pieces, which leaves them where a plain advance does only when
+        they are additive in dt (`m.shift(v * dt)`).
         """
         exposure = self._exposure
         end = self.t
@@ -878,6 +880,16 @@ def render_frame_motion(scene_class, t, *, n=8, shutter=0.5, fps=30, resolution=
     every exposure is a different moment; `n=1` is that frame as `render_frame` draws it. A
     shutter wider than a frame (`shutter > 1`) reaches into the neighbouring frames;
     exposures past the end of the scene show its last state.
+
+    The split steps add up to each frame's dt. So the animation, and updaters additive in
+    dt (`m.shift(v * dt)`, a ValueTracker advanced by dt), are at each exposure where a
+    finer clock would have them, and back on the video's timeline after the shutter (to
+    rounding: the pieces are summed in floating point). An updater that integrates
+    nonlinearly (an ODE or a spring stepped by dt) or acts once per call (appends a trail
+    point, counts its calls, draws a random number) follows the split steps instead: its
+    state leaves the video's at the first split frame and does not come back, which a wide
+    shutter's later exposures show (lesson 5.5, c3_05_motion_blur/05_physics_warning.py,
+    measures the drift of a chaotic system).
     """
     from janim.core.colorspace import linear_to_srgb
 
