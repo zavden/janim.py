@@ -136,7 +136,10 @@ only one, or the one you name as `file.py:Demo`) and call its `construct`.
   made only of parts already on stage (`tex["x"]`, `svg["glass"]`,
   `tex[1:4]`): the parent keeps its place and the part its draw order. A
   group of roots (`VGroup(a, b)`), or one that brings points or updaters of
-  its own, is added and becomes their root, drawn last.
+  its own, is added and becomes their root, drawn last. play looks again
+  once the animation has begun, as GL does: a view that a `Transform` pads
+  with members of its own (`Transform(tex["x"], VGroup(a, b, c))`) is added
+  then, and those members are drawn.
 - Inside a mobject a later child lies over ALL of an earlier one, fill and
   stroke, as ManimGL's WebGPU renderer draws it (1.7.2 on OpenGL drew all the
   fills first): a dark thick-stroked copy put first in a `VGroup` is a halo

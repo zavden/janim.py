@@ -614,6 +614,9 @@ class Scene:
             self._add_animated(animation)
             bind_stage(animation, self)
             animation.begin()
+            # Again after begin, as ManimGL's begin_animations looks: a view of parts that
+            # begin padded with members of its own (a Transform's align_data) is drawn now.
+            self._add_animated(animation)
             self._show_companions(animation)
             if self.skipping:
                 animation.finish()

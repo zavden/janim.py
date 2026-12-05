@@ -7,7 +7,9 @@ Run it directly (`python tests/test_scene_staging.py`) or with pytest.
   `self.mobjects` and the part drawn last, so an SVG bulb lost its filament
   under the re-drawn glass. A group made only of parts that roots already draw
   is now left out, as ManimGL's `begin_animations` does; a group that gathers
-  roots, or brings points or updaters of its own, is still added.
+  roots, or brings points or updaters of its own, is still added. Like GL,
+  play looks again after `begin`, so a view that `begin` pads with members of
+  its own (a `Transform`'s align_data) is added and those members are drawn.
 - With a mounted `Composition`, what an animation builds for itself
   (`Circumscribe`'s outline, `Flash`'s lines, the copies of `TransformFromCopy`
   or `TransformMatchingShapes`) was in no layer and never drawn. It now joins
@@ -60,6 +62,7 @@ from janim import (
     Square,
     Succession,
     Text,
+    Transform,
     TransformFromCopy,
     TransformMatchingShapes,
     VGroup,
@@ -140,6 +143,37 @@ def test_fading_out_a_part_still_removes_it():
     scene.play(FadeOut(text["a"]), run_time=0.2)
     members = family_lookup(scene.mobjects)
     assert first not in members and second in members
+
+
+def _drawn_members_of_a_padded_view(wrap, run_time):
+    """`Transform(text["x"], three squares)`: begin pads the view with two members of its own
+    (align_data). Per frame, how many of the view's members with points are on stage."""
+    scene = _scene()
+    text = Text("x + y")
+    scene.add(text)
+    view = text["x"]
+    target = VGroup(*(Square(side_length=0.3).shift(RIGHT * k) for k in range(3))).shift(DOWN)
+    seen = []
+    scene.frame_hook = lambda s: seen.append(
+        sum(1 for mob in view.get_family() if mob.has_points() and mob in family_lookup(s.mobjects)),
+    )
+    scene.play(wrap(Transform(view, target)), run_time=run_time)
+    return seen
+
+
+def test_a_part_view_that_begin_pads_is_drawn():
+    """play looked at the view before begin, when all its members were glyphs the text draws, and
+    left it out; begin then gave it two more, which were never drawn (1 member a frame instead of
+    3). ManimGL's begin_animations looks after begin; play looks again there."""
+    seen = _drawn_members_of_a_padded_view(lambda animation: animation, 0.3)
+    assert seen == [3, 3, 3], seen
+
+
+def test_a_part_view_that_a_later_turn_pads_is_drawn():
+    """The same view padded by the second turn of a Succession: one member (the glyph) through the
+    first turn, the three from the turn that pads it."""
+    seen = _drawn_members_of_a_padded_view(lambda animation: Succession(FadeIn(Square().shift(UP * 2)), animation), 1.0)
+    assert seen == [1] * 5 + [3] * 5, seen
 
 
 # ---- a mounted composition -------------------------------------------------------------------

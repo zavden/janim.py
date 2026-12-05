@@ -136,6 +136,8 @@ class Succession(AnimationGroup):
                 self.stage._add_animated(self.animations[self.active])
             self.animations[self.active].begin()
             if self.stage is not None:
+                # what begin padded a view of parts with is drawn, as in play
+                self.stage._add_animated(self.animations[self.active])
                 # what the turn builds for itself (an outline, a copy) joins a layer now, not before
                 self.stage._show_companions(self.animations[self.active])
 
