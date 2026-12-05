@@ -344,6 +344,25 @@ def test_transform_matching_keeps_its_timings_under_play_lag_ratio():
     assert TransformMatchingShapes(*_parts(), lag_ratio=0.5).run_time == 2.0
 
 
+def test_transform_matching_begun_twice_keeps_its_copies():
+    """begin, finish, begin again (a Succession driven back across its turn does it): the second
+    begin copied the source the first one had hidden, so the copies came out transparent (fill
+    alpha 0, 0 against 1, 1 on ef2c00b, which copied once). The copies of the first begin stay."""
+    source = VGroup(Square(side_length=0.6).set_fill("#FFFFFF", 1), Circle(radius=0.3).set_fill("#FFFFFF", 1).shift(RIGHT))
+    target = VGroup(Circle(radius=0.3).set_fill("#FFFFFF", 1), Square(side_length=0.6).set_fill("#FFFFFF", 1).shift(RIGHT))
+    morph = TransformMatchingShapes(source, target.shift(2 * DOWN))
+    morph.begin()
+    copies = list(morph.mobject.submobjects)
+    morph.interpolate(0.5)
+    morph.finish()
+    morph.begin()
+    morph.interpolate(0.0)
+    alphas = [float(copy.fill_rgba[:, 3].max()) for copy in morph.mobject.submobjects]
+    assert alphas == [1.0, 1.0], alphas
+    assert morph.mobject.submobjects == copies
+    assert all(float(part.fill_rgba[:, 3].max()) == 0.0 for part in source), "the source stays hidden"
+
+
 def test_a_subclass_with_its_own_animations_plays_them_as_built():
     """Control: a subclass that builds its Transforms itself and hands them
     to `_initialize` (the video kits' `Morph` does) keeps them, copies and

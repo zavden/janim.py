@@ -231,9 +231,11 @@ class TransformMatchingTex(Animation):
         return AnimationGroup(*animations, **self._group_kwargs)
 
     def begin(self):
-        if self._copy_in_begin:
+        if self._copy_in_begin and not self.hidden:
             # The parts are copied as they are NOW; the mobject the scene
-            # holds stays the same, with the new copies inside.
+            # holds stays the same, with the new copies inside. Begun again
+            # before clean_up_from_scene (a Succession driven back), the
+            # source is the one this begin hid: the copies already taken stay.
             fresh = self._build()
             members = list(fresh.mobject.submobjects)
             fresh.mobject.set_submobjects([])
