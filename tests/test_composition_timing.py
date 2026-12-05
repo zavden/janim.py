@@ -62,7 +62,7 @@ class _Skip(Exception):
     pass
 
 
-# ── Succession (E17) ──────────────────────────────────────────────────────────
+# ── Succession: each turn brings its mobject, and every turn runs ─────────────
 
 
 def test_succession_brings_each_mobject_at_its_turn():
@@ -124,14 +124,14 @@ def test_succession_runs_every_turn_even_shorter_than_a_frame():
     assert _on_stage(scene, late) and float(late.stroke_rgba[:, 3].max()) == 1.0
 
 
-# ── a group's time_span (E5) ──────────────────────────────────────────────────
+# ── a group's time_span places the whole group ────────────────────────────────
 
 
 def test_animation_group_honours_its_time_span():
-    """ManimGL (fork of 1.7.2, HEAD b73d53f) measured on itself (2026-11-30):
-    AnimationGroup(dot.animate.shift(2 RIGHT) linear, time_span=(0.5, 1)) at
-    alpha (k + 0.5) / 10 puts the dot at -1 x5, -0.8, -0.4, 0, 0.4, 0.8. Janim
-    moved it during the whole second."""
+    """ManimGL maps a group's clock through its time_span since b44ba3d4 ("Fix
+    LaggedStart time_spans", #2511): AnimationGroup(dot.animate.shift(2 RIGHT)
+    linear, time_span=(0.5, 1)) at alpha (k + 0.5) / 10 puts the dot at -1 x5,
+    -0.8, -0.4, 0, 0.4, 0.8. Janim moved it during the whole second."""
     scene = _quiet_scene()
     dot = Dot(LEFT)
     xs = []
@@ -192,10 +192,10 @@ def test_a_group_without_time_span_keeps_its_clock():
 
 
 def test_a_group_rate_func_is_not_applied_as_in_gl():
-    """Control of a kept behaviour: ManimGL (fork of 1.7.2, measured
-    2026-11-30) leaves the dot at 0.5 of the way at alpha 0.5 with
-    AnimationGroup(..., rate_func=there_and_back); CE 0.22 applies it (1.0).
-    Janim keeps GL's: each child's own rate_func shapes it."""
+    """Control of a kept behaviour: ManimGL 1.7 leaves the dot at 0.5 of the
+    way at alpha 0.5 with AnimationGroup(..., rate_func=there_and_back) (its
+    AnimationGroup.interpolate never reads rate_func); CE 0.22 applies it
+    (1.0). Janim keeps GL's: each child's own rate_func shapes it."""
     dot = Dot()
     group = AnimationGroup(dot.animate(rate_func=linear).shift(RIGHT), rate_func=there_and_back)
     group.begin()
@@ -204,7 +204,7 @@ def test_a_group_rate_func_is_not_applied_as_in_gl():
     group.finish()
 
 
-# ── lag_ratio written by play (E34) ───────────────────────────────────────────
+# ── a lag_ratio written by play re-times no group ─────────────────────────────
 
 
 def _lagged_rows(lag_in_play, **group_kwargs):
@@ -286,7 +286,7 @@ def test_play_lag_ratio_still_staggers_a_plain_animation():
     assert firsts[0] == firsts[1] == firsts[2], firsts
 
 
-# ── matching transforms copy in begin (E6) ────────────────────────────────────
+# ── matching transforms copy their parts in begin ─────────────────────────────
 
 
 def _parts():
