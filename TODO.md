@@ -54,8 +54,24 @@ An item leaves this file when it is settled.
   (`linear` by default). Scenes already time beats on the even split
   (`Succession(Wait(x), FadeIn(m, run_time=0.4))` starts the fade at half the
   total, not at x) and pass `rate_func=` to `play(LaggedStart(…))` expecting
-  it on the members, so either change moves existing frames: it waits for a
+  it on the members, where today (as in ManimGL) it is applied nowhere, so
+  either change moves existing frames: it waits for a decision.
+- **`get_graph_label` centres its label on the curve.** `ax.get_graph_label`
+  moves the label's centre to the curve point plus `buff`·`direction`
+  (`janim/core/axes.py`), so a wide label sits on the curve. ManimGL 1.7 puts
+  it beside the point, along the curve's upward normal (`next_to`, then
+  `shift_onto_screen`), and ManimCE beside it in the given direction. The
+  round of 2026-11-30 filed it as a trap by design (`llms.txt`, "By design");
+  following GL changes where every existing label sits: it waits for a
   decision.
+- **`render_frame` on an exact grid time can return the next frame.**
+  `render_frame(S, k / fps)` draws two frames when the clock lands one ulp
+  short of `k / fps` and returns the later one (`render_frame(S, 0.5)` at 30
+  fps draws frames 15 and 16 and returns 16; 27 % of the k/30 by the count of
+  2026-11-30), so `n=1` in `render_frame_motion` equals `render_frame` slightly
+  off the grid. A fix was written on 2026-11-30 and not applied: by that
+  count it moves the preview frame (`PREVIEW_T`) of 24 lessons. It waits for
+  a decision.
 - **The farm does not speed up simulation-bound scenes.** `-j N` renders
   segment k in its own process, but every process simulates the scene from
   t = 0 to the end of its segment (the updaters run for every frame; only the
@@ -91,13 +107,6 @@ An item leaves this file when it is settled.
   `01`, `03`, `04`, `07`, `10` and `11` are frame-identical on Linux and
   macOS (`08` and `09` differ only because their on-screen text names the
   language). The decision belongs to Janim.jl.
-- **Draw order inside a run.** Janim.py draws the members of a run one after
-  another (fill, then stroke; `run_commands` in `janim/backend/wgpu/render.py`),
-  as ManimGL's WebGPU renderer does, and has `set_backstroke` behind the fill.
-  Janim.jl still draws every fill of a run, then every stroke, as ManimGL 1.7.2
-  did (`src/backend/wgpu/render.jl`, `_draw_run!`), and leaves
-  `set_backstroke` out: frames differ wherever an earlier member's stroke meets
-  a later member's fill, until Janim.jl follows.
 - **Comparing mp4s across the libraries measures the encoder.** Janim.py
   writes through the `PATH`'s ffmpeg (x264 core 165 on Fedora and Homebrew);
   Janim.jl through FFMPEG_jll's (core 164). `11_chase_camera` differs in 28
