@@ -1,7 +1,8 @@
 """Dials that mean nothing cost nothing, a master dial is a master dial, and a typo fails early.
 
 * `VHS.intensity` scales `chroma_bleed` like every other part of the tape: up to
-  ef2c00b the colour smear came in at full strength at intensity 0.01.
+  ef2c00b the colour smear came in at full strength at intensity 0.01. The default
+  `chroma_bleed` is 0.30, so a default `VHS()` (intensity 0.5) still smears ef2c00b's 0.15.
 * An effect whose dials are at identity skips its pass when skipping leaves the
   frame identical: `RadialBlur(0)` (its 32 samples of one texel sum exactly: the
   texture is float16), a `VHS` or a `CRT` with every sub-dial at zero, and
@@ -112,6 +113,22 @@ def test_vhs_chroma_bleed_follows_intensity():
     strong, _ = _frame_and_passes([vhs(1.0, 0.3)])
     assert np.abs(faint.astype(int) - plain).max() <= 1
     assert np.abs(strong.astype(int) - plain).max() > 40
+
+
+def test_default_vhs_smears_as_before_the_master_dial():
+    """A default VHS() (intensity 0.5) smears 0.15 scene units, ef2c00b's default smear: its
+    chroma_bleed is 0.30, so chroma_bleed · intensity is the old 0.15. Only the smear acting, the
+    default VHS is VHS(intensity=1, chroma_bleed=0.15) to the bit (×0.5 and ×1 are exact in f32),
+    and it does smear."""
+    default = VHS()
+    assert (default.intensity, default.chroma_bleed) == (0.5, 0.30), default
+    assert default.chroma_bleed * default.intensity == 0.15
+    smear_only = {"jitter": 0.0, "noise": 0.0, "head_switch": 0.0}
+    pixels, _ = _frame_and_passes([VHS(**smear_only)])
+    before, _ = _frame_and_passes([VHS(intensity=1.0, chroma_bleed=0.15, **smear_only)])
+    assert np.array_equal(pixels, before)
+    plain, _ = _frame_and_passes([])
+    assert np.abs(pixels.astype(int) - plain).max() > 40
 
 
 def test_unknown_blend_mode_fails_when_the_layer_is_built():

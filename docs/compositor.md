@@ -105,6 +105,11 @@ Noise mixes the seed with the type name and the scene's frame index; it
 does not consult an external clock. A `current_frame` field receives that
 index automatically and requires a mutable object.
 
+`VHS`'s `intensity` is its master dial: it scales the jitter, the
+head-switch tear, the noise and the colour smear alike, so the smear reaches
+`chroma_bleed × intensity` scene units. The defaults (`intensity=0.5`,
+`chroma_bleed=0.30`) smear 0.15, what a default `VHS()` always smeared.
+
 An effect with its controls at identity skips the pass — `RadialBlur(0)`
 and a `VHS` or `CRT` with every other dial at zero included — with two
 exceptions: `BoxBlur(0)` uses at least a one-pixel radius, and

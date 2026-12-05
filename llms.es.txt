@@ -614,8 +614,11 @@ premultiplied light.
   saturation, hue)`, `Pixelate(size)`, `Vignette(amount, radius, feather)`,
   `Grain(amount, seed, rate, levels)`, `ChromaticAberration(amount)`,
   `Sharpen(amount, sigma=0.05)`, `Wave(amplitude, wavelength, angle, phase)`,
-  `EdgeDetect(amount, color, thickness)`. Places and directions are the
-  scene's in every route (a Scene, `render_composition`, `read_layer_rgba`):
+  `EdgeDetect(amount, color, thickness)`. `VHS`'s `intensity` (0.5) is its
+  master dial and scales every part, the colour smear too: the smear reaches
+  `chroma_bleed` (0.30) × `intensity`, 0.15 scene units by default. Places
+  and directions are the scene's in every route (a Scene,
+  `render_composition`, `read_layer_rgba`):
   `center_point` is a point of the frame, `angle` runs counterclockwise from
   +x, the VHS head-switch band tears the BOTTOM and a positive `CRT` `roll`
   moves the picture DOWN; noise and pixel grids sit on the texture's pixels.

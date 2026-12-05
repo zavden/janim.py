@@ -108,6 +108,12 @@ frames. El ruido mezcla la semilla con el nombre del tipo y el índice de
 frame de la escena; no consulta un reloj externo. Un campo `current_frame`
 recibe ese índice automáticamente y requiere un objeto mutable.
 
+El `intensity` de `VHS` es su mando maestro: escala por igual el temblor, el
+desgarro del cambio de cabezal, el ruido y el corrimiento de color, así que el
+corrimiento llega a `chroma_bleed × intensity` unidades de escena. Los valores
+por defecto (`intensity=0.5`, `chroma_bleed=0.30`) corren 0,15, lo que un
+`VHS()` por defecto corrió siempre.
+
 Un efecto con sus mandos en identidad omite el pase —también `RadialBlur(0)`
 y un `VHS` o un `CRT` con todos los demás mandos a cero— con dos
 excepciones: `BoxBlur(0)` usa al menos un píxel de radio, y

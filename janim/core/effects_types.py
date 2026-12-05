@@ -90,10 +90,14 @@ class CRT(_Effect):
 
 @dataclass(kw_only=True)
 class VHS(_Effect):
+    """Video tape. `intensity` is the master dial: it scales the jitter, the head-switch
+    tear, the noise and the colour smear, which reaches `chroma_bleed * intensity` scene
+    units (with the defaults 0.30 * 0.5 = 0.15)."""
+
     intensity: float = 0.5
     seed: int = 1
     rate: int = 2
-    chroma_bleed: float = 0.15
+    chroma_bleed: float = 0.30
     jitter: float = 0.04
     noise: float = 0.12
     head_switch: float = 0.08
