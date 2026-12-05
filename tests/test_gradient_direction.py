@@ -7,13 +7,22 @@ Without a direction the colours go to the POINTS by their index along the path
 that is four corners of colour blended across the fill's triangles, a grey
 with a diagonal seam, not a ramp, although two tutorials (c3_01/06,
 c3_03/05) used it as a luma ramp. ManimGL's master (2026-08,
-`set_fill(gradient_direction=)`) and ManimCE 0.19 (`sheen_direction`) both
+`set_fill(gradient_direction=)`) and ManimCE 0.22 (`sheen_direction`) both
 lay a fill's colours ACROSS the shape. With `direction` the colours now run
 across the bounding box along it (the first at the back): every point takes
 the colour where it lies, and a fill gets a per-pixel ramp (the SVG
-gradients' `FillGradient`), which moves and turns with the shape. The colours
-mix as `color_gradient` mixes them (squares, like ManimGL), so BLACK→WHITE is
-sqrt(t) in the middle. Without `direction` nothing changed.
+gradients' `FillGradient`), which moves and turns with the shape.
+
+Along a direction the colours mix LINEARLY by channel (`by="channels"`), as
+both references do: ManimGL master's fill shader is `mix(fill_rgba,
+fill_rgba_end, t)` (new_manimgl, shaders/inserts/fill_color.wgsl) and ManimCE
+0.22 renders BLACK→WHITE as 13/64/128/191/242 at t = .05/.25/.5/.75/.95
+(measured 2026-12-05), 255·t. The colour values are sRGB-encoded and the
+renderer writes the ramp's texel as the pixel, so the rendered ramp is 255·t
+too, not a mix in linear light. When `direction` was added the ramp mixed the
+squares (GL 1.7's `interpolate_color`), 255·sqrt(t): about 180 half way, a
+ramp neither reference draws. Without `direction` nothing changed: the
+per-point gradient keeps GL 1.7's squares.
 
 The first tests need no GPU; the last renders the ramp.
 """
@@ -37,7 +46,8 @@ def test_direction_lays_the_colours_across_the_box():
     expected = (x - x.min()) / (x.max() - x.min())
     np.testing.assert_allclose(gradient.uv[:, 0], expected, atol=1e-6)
     np.testing.assert_allclose(gradient.uv[:, 1], 0)
-    np.testing.assert_allclose(ramp.fill_rgba[:, 0], np.sqrt(expected), atol=2e-3)
+    np.testing.assert_allclose(ramp.fill_rgba[:, 0], expected, atol=1e-6)
+    np.testing.assert_allclose(gradient.ramp[:, 0], np.linspace(0, 1, len(gradient.ramp)), atol=1e-6)
     np.testing.assert_allclose(gradient.ramp[0, :3], 0)
     np.testing.assert_allclose(gradient.ramp[-1], 1)
     assert active_fill_gradient(ramp) is gradient
@@ -72,7 +82,7 @@ def test_diagonal_and_reversed_directions():
 def test_stroke_takes_the_colour_where_each_point_lies():
     square = Square(side_length=2).set_color_by_gradient(BLACK, WHITE, direction=RIGHT)
     x = square.points[:, 0].astype(np.float64)
-    np.testing.assert_allclose(square.stroke_rgba[:, 0], np.sqrt((x + 1) / 2), atol=2e-3)
+    np.testing.assert_allclose(square.stroke_rgba[:, 0], (x + 1) / 2, atol=1e-6)
 
 
 def test_without_direction_nothing_changed():
@@ -99,16 +109,20 @@ class _Ramp(Scene):
 
 
 def test_rendered_ramp_has_no_seam():
-    """Every column one grey, and the grey sqrt(t) of the way across (t at the pixel's centre)."""
+    """Every column one grey, the grey 255·t (t at the pixel's centre), and ManimCE 0.22's five
+    measured greys where it measured them."""
     image = render_frame(_Ramp, 0.05, fps=10, resolution=(854, 480))[:, :, 0].astype(int)
     columns = np.arange(195, 660)                         # inside the rectangle, x 187…667 and y 120…360
     inside = image[150:330, columns]
     spread = inside.max(axis=0) - inside.min(axis=0)
     assert spread.max() <= 1, f"a column varies by {spread.max()}: a seam"
     x = (columns + 0.5 - 427) / (854 / (8 * 16 / 9))
-    expected = 255 * np.sqrt(np.clip((x + 4) / 8, 0, 1))
-    worst = np.abs(inside[90] - expected).max()
+    t = np.clip((x + 4) / 8, 0, 1)
+    worst = np.abs(inside[90] - 255 * t).max()
     assert worst <= 2, f"the profile is {worst:.1f} off the ramp"
+    for proportion, grey in zip((0.05, 0.25, 0.5, 0.75, 0.95), (13, 64, 128, 191, 242)):
+        column = np.argmin(np.abs(t - proportion))
+        assert abs(inside[90, column] - grey) <= 2, f"t = {proportion}: {inside[90, column]}, ManimCE {grey}"
 
 
 def main():

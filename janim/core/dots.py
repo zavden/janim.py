@@ -167,7 +167,8 @@ class DotCloud(Mobject):
         """One colour per point, along the array order, mixed as `color_gradient` mixes
         (ManimGL's PMobject); every point keeps its own opacity. With `direction`
         (e.g. RIGHT) each point takes the colour where it lies across the cloud's
-        bounding box along it, as a mobject's `set_color_by_gradient(direction=)` does."""
+        bounding box along it, mixed linearly by channel, as a mobject's
+        `set_color_by_gradient(direction=)` does."""
         if not len(self.rgba):
             return self
         if direction is None:
@@ -184,7 +185,7 @@ class DotCloud(Mobject):
         along = (points[:, 0] * direction[0] + points[:, 1] * direction[1]) + points[:, 2] * direction[2]
         low, high = along.min(), along.max()
         times = (along - low) / (high - low) if high > low else np.zeros(len(along))
-        self.rgba[:, :3] = _gradient_at(colors, times)[:, :3]
+        self.rgba[:, :3] = _gradient_at(colors, times, by="channels")[:, :3]
         return self
 
     def set_fill_by_gradient(self, *colors, direction=None):

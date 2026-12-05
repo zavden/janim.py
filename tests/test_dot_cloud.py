@@ -151,12 +151,16 @@ def test_gradients_run_along_the_points():
 def test_a_gradient_with_a_direction_goes_by_position():
     """`direction=` (the mobjects' option, 2026-11-30) colours a cloud by where each point
     lies, not by its index: three points given right-to-left still run RED → YELLOW from
-    left to right."""
+    left to right, mixed linearly by channel as along any direction (ManimGL master's
+    and ManimCE's ramp), so the middle point is the channels' mean, not the squares'."""
     cloud = DotCloud(np.array([(1.0, 0.0, 0.0), (0.0, 0.0, 0.0), (-1.0, 0.0, 0.0)]))
     cloud.set_color_by_gradient(RED, YELLOW, direction=RIGHT)
-    ends = color_gradient([RED, YELLOW], 3)[:, :3]
+    ends = color_gradient([RED, YELLOW], 3, by="channels")[:, :3]
     assert np.allclose(cloud.rgba[0, :3], ends[2]), f"right point {cloud.rgba[0, :3].round(3).tolist()}"
     assert np.allclose(cloud.rgba[2, :3], ends[0]), f"left point {cloud.rgba[2, :3].round(3).tolist()}"
+    assert np.allclose(cloud.rgba[1, :3], ends[1]), f"middle point {cloud.rgba[1, :3].round(3).tolist()}"
+    squares = color_gradient([RED, YELLOW], 3)[1, :3]
+    assert np.abs(cloud.rgba[1, :3] - squares).max() > 0.05, "the middle point mixed the squares"
     by_fill = DotCloud(cloud.points.copy()).set_fill_by_gradient(RED, YELLOW, direction=RIGHT)
     assert np.array_equal(by_fill.rgba, cloud.rgba)
     try:

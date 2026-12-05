@@ -551,7 +551,9 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         """The colours laid across the bounding box along `direction` (the first at the
         back, the last at the front), the same for every member with points, so a group
         gets one gradient. Each point takes the colour where it lies; a fill also gets a
-        per-pixel linear ramp, which moves, turns and stretches with the shape."""
+        per-pixel linear ramp, which moves, turns and stretches with the shape. The
+        colours mix linearly by channel (`by="channels"`), as ManimGL master's fill
+        gradient (`mix` in its shader) and ManimCE's sheen do: BLACK to WHITE is 255 * t."""
         from .colorspace import _gradient_at
         from .gradients import RAMP_RESOLUTION, FillGradient
 
@@ -566,9 +568,9 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         start = box[1] - reach * direction
         axis = 2 * reach * direction
         length = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]
-        ramp = color_gradient(colors, RAMP_RESOLUTION)
+        ramp = color_gradient(colors, RAMP_RESOLUTION, by="channels")
         ramp[:, 3] = 1
-        last = color_gradient(colors, 2)[-1, :3]
+        last = color_gradient(colors, 2, by="channels")[-1, :3]
         for mob in self.family_members_with_points():
             if len(getattr(mob, name)) != len(mob.points):
                 continue  # no colour per point to paint (a cloud, a surface)
@@ -578,7 +580,7 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
             else:
                 times = np.zeros(len(points))
             rows = getattr(mob, name)
-            rows[:, :3] = _gradient_at(colors, times)[:, :3]
+            rows[:, :3] = _gradient_at(colors, times, by="channels")[:, :3]
             getattr(mob, "default_" + name)[:3] = last
             if name == "fill_rgba":
                 baked = rows.copy()
@@ -593,8 +595,10 @@ class Mobject(LayoutMixin, BoundingBoxMixin, TransformMixin, AlignmentMixin, Sta
         """The colours along the path (by point index), or across a group by member.
 
         With `direction` (e.g. RIGHT) they run across the bounding box along it instead,
-        and the fill is a true per-pixel ramp: a rectangle from BLACK to WHITE with
-        `direction=RIGHT` is a left-to-right luma ramp, which by point index it is not.
+        mixed linearly by channel, and the fill is a true per-pixel ramp: a rectangle from
+        BLACK to WHITE with `direction=RIGHT` is a left-to-right luma ramp, 255 * t, which
+        by point index it is not. Without it the colours mix as `color_gradient` does
+        (the squares, ManimGL 1.7's).
         """
         return self._paint_gradient("fill_rgba", colors, direction)
 
