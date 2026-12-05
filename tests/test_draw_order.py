@@ -5,10 +5,11 @@ Run it directly (`python tests/test_draw_order.py`) or with pytest.
 The renderer draws the consecutive VMobjects of one root that share a batch key as
 one RUN. Up to 2026-11-30 a run drew every fill and then every stroke, so the stroke of
 an earlier member covered the fill of a later one: `VGroup(text.copy().set_stroke(BLACK,
-10), text)`, the halo of ManimGL scenes, turned the text black (ENGINE_FINDINGS E1).
-ManimGL (the fork at b73d53ff, 1.7.2 + fixes, measured 2026-11-30) draws a group member
-by member: a later member lies over everything of an earlier one. A run now does the
-same and stays one draw for its strokes wherever no fill follows a stroke.
+10), text)`, the halo of ManimGL scenes, turned the text black. ManimGL's WebGPU
+renderer (upstream 3b1b/manim at 9d57bcf9, and zavden/manimgl_3b1b, a fork built on
+upstream fafa083; measured 2026-11-30) draws a group member by member: a later member
+lies over everything of an earlier one. A run now does the same and stays one draw for
+its strokes wherever no fill follows a stroke.
 
 `set_backstroke(color, width)` = `set_stroke(color, width, behind=True)` was a plain
 stroke over the fill; it now goes under it, and the strokes of consecutive members
