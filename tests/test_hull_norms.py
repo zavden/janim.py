@@ -7,9 +7,18 @@ BLAS, whose order and use of FMA depend on the machine: the same kind of
 one-ulp difference that picked another seed for a cube when the heights were
 `@` (fixed on 2026-11-22). The seed heights were still divided by such a
 norm. The hull now measures one vector as Janim.jl's `_hull_norm` does,
-sqrt((x·x + y·y) + z·z). On this machine (numpy 2.4.6, scipy-openblas) the
-two agree on 180 000 random, lattice and cross-product vectors (2026-11-30),
-so no hull moves here; the faces below were taken before the change.
+sqrt((x·x + y·y) + z·z).
+
+Whether the two lengths agree is a property of the machine, not of Janim:
+OpenBLAS (DYNAMIC_ARCH) picks its kernel by CPU. On the Ryzen 5 5600G (Zen 3)
+where the change was written (numpy 2.4.6, scipy-openblas) they agreed on
+180 000 random, lattice and cross-product vectors (2026-11-30); on a Ryzen 7
+9700X (Zen 5, AVX-512), with the same numpy, 424 of the 4000 vectors below
+differ by an ulp (2026-12-05). That difference is the reason the hull keeps
+away from BLAS, so no test asserts it either way: run as a script, the suite
+prints how many differ on the machine it runs on, as information. The faces
+below were taken on ef2c00b, before the change, on the 5600G, and the hull
+gives them on both machines.
 """
 import sys
 
@@ -32,7 +41,7 @@ def _rotated(points, angle_z=0.3, angle_x=0.7, shift=(0.25, -0.5, 1.0)):
     return out + np.asarray(shift)
 
 
-# Faces taken from ef2c00b, before the change, on this machine (2026-11-30).
+# Faces taken from ef2c00b, before the change, on the 5600G (2026-11-30).
 EXPECTED = {
     "cube": [(0, 1, 2), (7, 2, 3), (2, 1, 3), (1, 7, 3), (1, 0, 4), (0, 2, 4), (7, 1, 5), (1, 4, 5), (4, 7, 5), (2, 7, 6), (7, 4, 6), (4, 2, 6)],
     "lattice": [
@@ -101,13 +110,14 @@ def test_the_faces_did_not_move():
         assert _faces(points) == EXPECTED[name], (name, _faces(points))
 
 
-def test_the_written_out_length_is_the_blas_length_here():
-    """Why nothing moved on this machine: the two lengths agree bit for bit here."""
+def _lengths_that_differ_from_blas():
+    """How many written-out lengths differ from BLAS's here: information about the
+    machine (0 on the 5600G, 424 of 4000 on the 9700X), not a property of Janim."""
     rng = np.random.default_rng(9)
     vectors = np.concatenate((rng.normal(size=(2000, 3)), np.cross(rng.normal(size=(2000, 3)), rng.normal(size=(2000, 3)))))
     written_out = np.sqrt((vectors[:, 0] * vectors[:, 0] + vectors[:, 1] * vectors[:, 1]) + vectors[:, 2] * vectors[:, 2])
     differ = sum(1 for v, length in zip(vectors, written_out) if length != np.linalg.norm(v))
-    assert differ == 0, f"{differ} of {len(vectors)} lengths differ from BLAS's on this machine"
+    return differ, len(vectors)
 
 
 def test_degenerate_inputs_still_raise():
@@ -136,6 +146,8 @@ def main():
             except AssertionError as error:
                 failures += 1
                 print(f"BAD {name}: {error}")
+    differ, total = _lengths_that_differ_from_blas()
+    print(f"INFO {differ} of {total} single-vector lengths differ from BLAS's np.linalg.norm on this machine")
     print("all tests passed" if not failures else f"{failures} test(s) failed")
     return 1 if failures else 0
 
