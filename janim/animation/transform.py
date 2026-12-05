@@ -48,6 +48,7 @@ class Transform(Animation):
         self.replace_mobject_with_target_in_scene = bool(replace_mobject_with_target_in_scene)
         self.animatable = []
         self.mesh_batch = None
+        self.end_state = None
 
     def create_target(self):
         if self.target_mobject is None:
@@ -66,6 +67,10 @@ class Transform(Animation):
         start = self.create_starting_state()
         if start is not None:
             self.mobject.become(start)
+        # A number keeps its target as built, before the alignment splits its
+        # curves and pads its glyphs, to end on it (see finish).
+        settles = hasattr(self.mobject, "_end_transform_on") and hasattr(self.target_copy, "_end_transform_on")
+        self.end_state = animation_copy(self.target_copy) if settles else None
         self.mobject.align_data(self.target_copy, padding=self.padding)
         self.starting_mobject = animation_copy(self.mobject)
         self.families = families(self.mobject, self.starting_mobject, self.target_copy)
@@ -132,6 +137,23 @@ class Transform(Animation):
         cosine, sine = math.cos(alpha * self.path_arc), math.sin(alpha * self.path_arc)
         mob.points[:] = (center.astype(np.float64) + cosine * relative.astype(np.float64)) + sine * cross.astype(np.float64)
         mob.note_changed_data()
+
+    def finish(self):
+        """The end state, and for a number that reached its target, the target itself.
+
+        Interpolating to the end gives a number the target's outlines but keeps its
+        own string, so `number.animate.set_value(30)` from 1 ended showing 30.00 with
+        `string == "1.00"` (GL also keeps `get_value() == 1` there). A number whose
+        every member reached its target becomes the target number: its value, its
+        string and its glyphs as `DecimalNumber(30)` builds them at that place. A rate
+        function that ends elsewhere (there_and_back) leaves the interpolated state."""
+        self.interpolate(self.final_alpha_value)
+        if self.end_state is not None:
+            alpha = self.time_spanned_alpha(self.final_alpha_value)
+            count = len(self.families)
+            if all(self.get_sub_alpha(alpha, index, count) == 1 for index in range(count)):
+                self.mobject._end_transform_on(self.end_state)
+        return self._finish_updates()
 
     def clean_up_from_scene(self, stage):
         super().clean_up_from_scene(stage)

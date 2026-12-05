@@ -10,8 +10,7 @@ the constructor or to `play`. `time_span` is applied once, by `interpolate`.
 from janim.core.bezier import interpolate
 from janim.core.rates import linear
 
-from .animation import Animation, animation_copy
-from .transform import _AnimationBuilder, _MethodAnimation
+from .animation import Animation
 
 
 class ChangingDecimal(Animation):
@@ -50,60 +49,3 @@ class CountInFrom(ChangingDecimal):
         start_number = decimal_mob.get_value()
         super().__init__(decimal_mob, lambda a: interpolate(source_number, start_number, a), **kwargs)
 
-
-# Method names whose presence in a `.animate` chain makes the number count.
-# `set_number` is `set_value` under another name, so it reports "set_value".
-_COUNTING_METHODS = ("set_value", "increment_value")
-
-
-class _DecimalAnimationBuilder(_AnimationBuilder):
-    """`number.animate`: a chain that sets the value counts instead of morphing the glyphs."""
-
-    def build(self):
-        if any(getattr(method, "__name__", None) in _COUNTING_METHODS for method in self.methods):
-            return _CountingMethodAnimation(self.mobject, self.methods, **self.anim_args)
-        return super().build()
-
-
-class _CountingMethodAnimation(_MethodAnimation):
-    """What `number.animate.set_value(n)` plays: the number COUNTS.
-
-    Every frame shows the digits of the interpolated value, each built by
-    `set_value` as an updater would build them, while what the rest of the
-    chain changed (position, size, colour, opacity) blends from the start to
-    the eager target. The value moves with the rate function, as any
-    `.animate` does (smooth by default). The first frame is the number as it
-    was and the last one is the target itself.
-    """
-
-    def begin(self):
-        self.target_copy = self.create_target()
-        self.starting_mobject = animation_copy(self.mobject)
-        self.families = [(self.mobject, self.starting_mobject, self.target_copy)]
-        self.animatable = [True]
-        self.mesh_batch = None
-        self._begin_updates()
-        self.interpolate(0.0)
-        return self
-
-    def interpolate_mobject(self, alpha):
-        alpha = self.get_sub_alpha(alpha, 0, 1)
-        start, target = self.starting_mobject, self.target_copy
-        if alpha == 0 or alpha == 1:
-            self._show(start if alpha == 0 else target)
-            return
-        value = start.value + alpha * (target.value - start.value)
-        # The same digits twice, once where the number starts and once where the
-        # target ends: two equal families, blended as any Transform blends.
-        first = start.copy().set_value(value)
-        second = target.copy().set_value(value)
-        first.align_data(second)
-        frame = first.copy()
-        for mob, start_mob, end_mob in zip(frame.get_family(), first.get_family(), second.get_family()):
-            self.interpolate_submobject(mob, start_mob, end_mob, alpha)
-        self._show(frame)
-
-    def _show(self, state):
-        if len(self.mobject.submobjects) != len(state.submobjects):
-            self.mobject.set_submobjects([child.copy() for child in state.submobjects])
-        self.mobject.become(state)

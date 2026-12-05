@@ -1,4 +1,4 @@
-"""DecimalNumber's rebuild, the counters' timing and `.animate.set_value`.
+"""DecimalNumber's rebuild, the counters' timing and where `.animate.set_value` ends.
 
 Run it directly (`python tests/test_numbers.py`) or with pytest. No GPU: the
 animations are driven as Scene.play drives them (begin, interpolate, finish).
@@ -17,10 +17,11 @@ animations are driven as Scene.play drives them (begin, interpolate, finish).
    keeps GL's linear default, so a counter that passes nothing is unchanged,
    and honours a rate function when one is given. Before, the time span was
    applied twice: 0, 0, 0, 0, 6.
-3. `number.animate.set_value(n)` counts. GL and CE 0.22 both morph the glyphs
-   of "1.00" into those of "30.00" (GL even ends with get_value() == 1);
-   Janim morphed too. Each frame now shows the digits of the interpolated
-   value, while the rest of the chain (position, size, colour) blends.
+3. `number.animate.set_value(n)` morphs the glyphs of the old string into those
+   of the new one, as ManimGL 1.7, ManimCE 0.22 and Janim.jl do (to count, use
+   ChangeDecimalToValue or an updater). It ends on the target: GL ends showing
+   the new glyphs with get_value() == 1, and Janim ended with `string` still
+   "1.00"; now the number is the target number, value, string and glyphs.
 """
 import sys
 
@@ -31,6 +32,7 @@ from janim import (
     DOWN,
     LEFT,
     RED,
+    RIGHT,
     UP,
     ChangeDecimalToValue,
     ChangingDecimal,
@@ -173,6 +175,76 @@ def test_become_carries_the_glyph_arguments():
     assert _same_points(number, fresh), "become must hand over the font set_value uses"
 
 
+# ---------------------------------------------------------------- .animate.set_value
+
+
+def _run(builder, alphas=()):
+    animation = prepare_animation(builder)
+    animation.begin()
+    for alpha in alphas:
+        animation.interpolate(alpha)
+    return animation
+
+
+def test_animate_set_value_morphs_the_glyphs():
+    """GL 1.7, CE 0.22 and Janim.jl morph the outlines of "1.00" into those of "30.00":
+    half-way the number shows neither, and no new digits are built."""
+    number = DecimalNumber(1.0, size=0.8)
+    animation = _run(number.animate(rate_func=linear).set_value(30), [0.5])
+    assert type(animation).__name__ == "_MethodAnimation", "a plain MoveToTarget, as in GL"
+    assert number.string == "1.00" and np.isclose(number.get_value(), 15.5), (number.string, number.get_value())
+    assert not _same_points(number, _placed_like(DecimalNumber(15.5, size=0.8), number)), "a morph, not a count"
+    first, second = DecimalNumber(1.0), DecimalNumber(30.0)
+    morph = Transform(first, second, rate_func=linear)
+    morph.begin()
+    morph.interpolate(0.5)
+    assert first.string == "1.00" and not _same_points(first, _placed_like(DecimalNumber(15.5), first))
+
+
+def test_animate_set_value_ends_on_the_target():
+    """After the morph the number is the target number: get_value() and string are the
+    target's, and the glyphs are DecimalNumber(target)'s at the same place, glyph for
+    glyph (no curve split by the alignment, no glyph padded in)."""
+    for start, end, config in (
+        (1.0, 30.0, {"size": 0.8}),                         # one glyph more
+        (30.0, 1.0, {}),                                     # one glyph less
+        (12.0, -5.0, {"num_decimal_places": 1}),             # the sign
+    ):
+        number = DecimalNumber(start, **config)
+        _run(number.animate.set_value(end), [0.5]).finish()
+        fresh = _placed_like(DecimalNumber(end, **config), number)
+        assert number.get_value() == end and number.string == fresh.string, (number.get_value(), number.string)
+        assert len(number.submobjects) == len(fresh.submobjects), (start, end, len(number.submobjects))
+        assert _same_points(number, fresh) and _styles(number) == _styles(fresh), (start, end)
+    integer = Integer(1)
+    _run(integer.animate.set_value(30), [0.5]).finish()
+    assert integer.get_value() == 30 and integer.string == "30"
+    other = DecimalNumber(2.0)
+    _run(other.animate.increment_value(3), [0.5]).finish()
+    assert other.get_value() == 5.0 and other.string == "5.00"
+
+
+def test_the_rest_of_the_chain_and_a_transform_end_on_the_target_too():
+    number = DecimalNumber(1.0)
+    animation = _run(number.animate.set_value(30).shift(2 * UP).scale(2).set_color(RED), [0.5])
+    end = number.target.copy()
+    animation.finish()
+    assert number.string == "30.00" and number.get_value() == 30.0
+    assert _same_points(number, end, atol=0) and _styles(number) == _styles(end), "the end is the eager target itself"
+    first, second = DecimalNumber(1.0), DecimalNumber(30.0).shift(RIGHT)
+    morph = Transform(first, second)
+    morph.begin()
+    morph.finish()
+    assert first.string == "30.00" and first.get_value() == 30.0 and _same_points(first, second, atol=0)
+    assert len(second.submobjects) == 5 and second.string == "30.00", "the target is left as it was"
+
+
+def test_a_morph_that_ends_where_it_began_keeps_the_start():
+    number = DecimalNumber(1.0)
+    _run(number.animate(rate_func=there_and_back).set_value(30), [0.5]).finish()
+    assert number.get_value() == 1.0 and number.string == "1.00", (number.get_value(), number.string)
+
+
 # ---------------------------------------------------------------- counters
 
 
@@ -224,77 +296,6 @@ def test_a_counter_refuses_a_mobject_without_set_value():
     except TypeError:
         return
     raise AssertionError("a Square has no value to count")
-
-
-# ---------------------------------------------------------------- .animate.set_value
-
-
-def _run(builder, alphas=()):
-    animation = prepare_animation(builder)
-    animation.begin()
-    for alpha in alphas:
-        animation.interpolate(alpha)
-    return animation
-
-
-def test_animate_set_value_counts():
-    number = DecimalNumber(1.0, size=0.8)
-    animation = _run(number.animate(rate_func=linear).set_value(30), [0.5])
-    assert number.string == "15.50" and np.isclose(number.get_value(), 15.5), (number.string, number.get_value())
-    counted = _placed_like(DecimalNumber(15.5, size=0.8), number)
-    assert _same_points(number, counted), "half-way must show the digits of 15.50, not a morph"
-    animation.finish()
-    assert number.string == "30.00" and number.get_value() == 30.0, (number.string, number.get_value())
-
-
-def test_animate_set_value_blends_the_rest_of_the_chain():
-    number = DecimalNumber(1.0, size=0.8)
-    start_left, start_height = number.get_left().copy(), number.get_height()
-    animation = _run(number.animate(rate_func=linear).set_value(30).shift(2 * UP).scale(2).set_color(RED), [0.5])
-    target = number.target
-    assert number.string == "15.50", f"half-way shows {number.string!r}"
-    assert np.allclose(number.get_left(), (start_left + target.get_left()) / 2, atol=1e-4), "the left edge moves half-way"
-    assert np.isclose(number.get_height(), (start_height + target.get_height()) / 2, atol=1e-4), "the size grows half-way"
-    halfway = np.array([1.0, 1.0, 1.0]) + 0.5 * (np.array([0xFC, 0x62, 0x55]) / 255 - 1.0)
-    assert np.allclose(number.submobjects[0].fill_rgba[0, :3], halfway, atol=1e-4), "the colour blends half-way"
-    end = target.copy()
-    animation.finish()
-    assert _same_points(number, end, atol=0) and _styles(number) == _styles(end), "the end is the eager target itself"
-
-
-def test_animate_set_value_changes_length_and_sign():
-    number = DecimalNumber(12.0, num_decimal_places=1)
-    animation = _run(number.animate(rate_func=linear).set_value(-5), [0.25, 0.75])
-    assert number.string == "-0.8" and len(number.submobjects) == 4, (number.string, len(number.submobjects))
-    animation.finish()
-    fresh = _placed_like(DecimalNumber(-5.0, num_decimal_places=1), number)
-    assert number.string == "-5.0" and len(number.submobjects) == len(fresh.submobjects)
-    assert _same_points(number, fresh)
-
-
-def test_animate_counts_an_integer_and_increment_value():
-    number = Integer(1)
-    animation = _run(number.animate(rate_func=linear).set_value(30), [0.5])
-    assert number.string == "16" and number.get_value() == 16, (number.string, number.get_value())  # 15.5 as Python rounds it
-    animation.finish()
-    assert number.string == "30" and number.get_value() == 30
-    other = DecimalNumber(2.0)
-    animation = _run(other.animate(rate_func=linear).increment_value(3), [0.5])
-    assert other.string == "3.50"
-    animation.finish()
-    assert other.string == "5.00"
-
-
-def test_animate_without_set_value_and_transform_still_morph():
-    number = DecimalNumber(1.0)
-    animation = prepare_animation(number.animate.shift(UP))
-    assert type(animation).__name__ == "_MethodAnimation", "a chain that does not set the value is a plain MoveToTarget"
-    first, second = DecimalNumber(1.0), DecimalNumber(30.0)
-    morph = Transform(first, second, rate_func=linear)
-    morph.begin()
-    morph.interpolate(0.5)
-    assert first.string == "1.00", "Transform between two numbers is still a morph of their glyphs"
-    assert not _same_points(first, _placed_like(DecimalNumber(15.5), first))
 
 
 def main():

@@ -114,15 +114,6 @@ class DecimalNumber(Text):
     def group(self):
         return self
 
-    @property
-    def animate(self):
-        """ManimGL's eager builder, except that a chain which sets the value
-        COUNTS (the digits are rebuilt every frame) instead of morphing the
-        glyphs of one string into those of another."""
-        from janim.animation.numbers import _DecimalAnimationBuilder
-
-        return _DecimalAnimationBuilder(self)
-
     def get_value(self):
         return round(self.value) if self.integer else self.value
 
@@ -221,6 +212,18 @@ class DecimalNumber(Text):
                 setattr(self, name, getattr(other, name))
             self.edge_to_fix = other.edge_to_fix.copy()
         return self
+
+    def _end_transform_on(self, other):
+        """What a Transform that reached `other`, a number, leaves: `other` glyph for glyph.
+
+        The morph ends with `other`'s outlines, but in the family it was aligned to
+        (curves split, a glyph padded in when the count changed) and with this number's
+        string. `become` carries the value, the string and the glyph keywords; the
+        glyph count is set first, as `set_value` sets it, so no padding is left and
+        `other` is not padded either."""
+        if len(self.submobjects) != len(other.submobjects):
+            self.set_submobjects([child.copy() for child in other.submobjects])
+        return self.become(other)
 
 
 class Integer(DecimalNumber):
