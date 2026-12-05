@@ -81,6 +81,10 @@ def shown_through_parents(mob, known, roots):
 
 _UNANCHORED = object()
 
+# A warning about the user's play names the user's line: every frame inside the package is skipped,
+# however deep the play loop reached the code that warns (a Succession turn, a nested group).
+_PACKAGE_PREFIX = os.path.dirname(os.path.dirname(__file__)) + os.sep
+
 
 def companions(animation):
     """(mobject, anchor) for each mobject an animation builds for itself.
@@ -455,7 +459,7 @@ class Scene:
                     f"{type(animation).__name__} draws a {type(mob).__name__} of its own, but the composition has no "
                     "layer to draw it in: add a plain Layer, or put the mobject in one before play",
                     RuntimeWarning,
-                    stacklevel=3,
+                    skip_file_prefixes=(_PACKAGE_PREFIX,),
                 )
                 continue
             layer.content.append(mob)

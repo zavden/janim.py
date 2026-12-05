@@ -240,12 +240,23 @@ def test_a_flash_at_a_point_goes_to_the_top_plain_layer():
 
 
 def test_a_flash_with_no_layer_to_go_to_warns():
-    scene = _scene()
-    scene.use_composition(Composition(Layer(Square(), mask=Mask(Circle()))))
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        scene.play(Flash(ORIGIN), run_time=0.2)
-    assert any("no layer to draw it in" in str(item.message) for item in caught), [str(item.message) for item in caught]
+    """The warning names the line of the play, also when a Succession turn (deeper in the play
+    loop) raises it: a fixed stacklevel pointed into composition.py from there."""
+    for name, make in (
+        ("play", lambda: Flash(ORIGIN)),
+        ("a Succession turn", lambda: Succession(FadeIn(Square()), Flash(ORIGIN))),
+    ):
+        scene = _scene()
+        scene.use_composition(Composition(Layer(Square(), mask=Mask(Circle()))))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            line = sys._getframe().f_lineno + 1
+            scene.play(make(), run_time=0.4)
+        mine = [item for item in caught if "no layer to draw it in" in str(item.message)]
+        assert mine, f"{name}: {[str(item.message) for item in caught]}"
+        assert {(item.filename, item.lineno) for item in mine} == {(__file__, line)}, (
+            f"{name}: {sorted({(item.filename, item.lineno) for item in mine})}"
+        )
 
 
 def test_a_matte_coverage_layer_is_not_a_home():
