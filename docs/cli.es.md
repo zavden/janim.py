@@ -85,16 +85,23 @@ entero ni vacío.
 La API `render_from(cls, out, label, scene_path=…)` conserva dentro de un
 proceso un snapshot de la geometría: con uno válido salta el prefijo
 (`scene.skipped_prefix`); sin él rinde el vídeo ENTERO y toma el snapshot para
-la llamada siguiente. Un prefijo saltado no dibuja nada y lleva cada animación
-a su final, pero los updaters siguen recibiendo el `dt` de cada frame (como en
-ManimGL), así que un reloj guardado en un closure o un mobject que solo tiene
-una capa no se atrasa. Los snapshots guardan el estado de los mobjects raíz, no
-el interno de los updaters; un updater cuyo estado sigue los frames intermedios
-de una animación (la estela de un punto que se mueve) es el caso en que repetir
-desde cero es el camino fiable. La clave de validez es el SHA-256 del texto del fichero antes de la
-línea del marcador, un marcador escrito dos veces en un fichero nunca es
-válido, y los snapshots van por escena (`Intro --from act2` con la etiqueta de
-`Main` no alcanza nada y en la CLI es error).
+la llamada siguiente. Un prefijo saltado no dibuja nada: cada `play` lleva su
+animación al final, da a los updaters el `dt` de cada frame saltado y después
+termina la animación, en el orden de ManimGL, así que un reloj guardado en un
+closure o un mobject que solo tiene una capa no se atrasa, y un mobject
+animado con un updater acaba donde lo deja el render entero. Los snapshots
+guardan el estado de los mobjects raíz, no el interno de los updaters; un
+updater cuyo estado sigue los frames intermedios de una animación (la estela
+de un punto que se mueve) es el caso en que repetir desde cero es el camino
+fiable. Como los updaters siguen corriendo frame a frame, lo único que el
+salto ahorra frente a un prefijo simulado (`--from`, que tampoco dibuja) es la
+interpolación de las animaciones en cada frame, así que con muchos updaters
+ahorra poco: 200 puntos con un updater de `dt` cada uno y un prefijo de 40 s a
+30 fps tardan unos 4,9 s saltados frente a 5,6 s simulados. La clave de
+validez es el SHA-256 del texto del fichero antes de la línea del marcador, un
+marcador escrito dos veces en un fichero nunca es válido, y los snapshots van
+por escena (`Intro --from act2` con la etiqueta de `Main` no alcanza nada y en
+la CLI es error).
 
 `--from 20 --to 50` es `render_segment` (simula todo, dibuja el rango); `-n
 2,3` es `anim_range` (una puerta más sobre el dibujo); los dos componen y

@@ -21,7 +21,9 @@ Run it directly (`python tests/test_scene_staging.py`) or with pytest.
   sets the background's RGB now and keeps its opacity.
 - While a snapshot skips the prefix (`render_from` in one process), updaters
   were not run at all; they now get the `dt` of every skipped frame, as in
-  ManimGL, so a clock kept in a closure is not left behind.
+  ManimGL, so a clock kept in a closure is not left behind. A skipped play
+  jumps to its end, ticks the updaters and then finishes (GL's order), so an
+  animated mobject with an updater ends where the full render leaves it.
 
 No GPU: the scenes are driven directly with `capture_t` far ahead, so no frame
 is ever drawn.
@@ -400,6 +402,40 @@ def test_a_skipped_prefix_still_ticks_the_updaters():
     skipped.run()
     assert skipped.frames == full.frames and len(skipped.seen) == len(full.seen) == 3
     assert np.allclose(skipped.seen, full.seen, rtol=0, atol=1e-12), f"skipped {skipped.seen} != full {full.seen}"
+
+
+def _animated_spinner(suspend):
+    class AnimatedSpinner(Scene):
+        """A square only a layer holds, moved by a dt updater AND animated, across a checkpoint."""
+
+        def construct(self):
+            self.seen = []
+            spinner = Square(side_length=0.3)
+            spinner.add_updater(lambda mob, dt: mob.shift(RIGHT * dt))
+            self.use_composition(Composition(Layer(spinner)))
+            self.play(spinner.animate(suspend_mobject_updating=suspend).move_to(UP), run_time=1.0)
+            self.wait(0.5)
+            self.checkpoint("after")
+            self.frame_hook = lambda s: self.seen.append(float(spinner.get_center()[0]))
+            self.wait(0.2)
+
+    return AnimatedSpinner
+
+
+def test_a_skipped_play_ends_where_the_full_render_does():
+    """A full render ends the play with finish, which puts the animated square at UP (x = 0) over
+    what its updater did during the play; a skipped play finished first and then ticked the
+    updater, so the square ended 1 s of updater further (x 1.6, 1.7 after the checkpoint instead
+    of 0.6, 0.7). ManimGL's order: interpolate to the end, tick, finish. With the updater suspended
+    by the animation, the ticks must not move it either."""
+    for suspend in (False, True):
+        full = _scene(_animated_spinner(suspend))
+        full.run()
+        skipped = _scene(_animated_spinner(suspend))
+        skipped.skipping, skipped.skip_until = True, "after"
+        skipped.run()
+        assert np.allclose(full.seen, [0.6, 0.7], rtol=0, atol=1e-6), (suspend, full.seen)
+        assert np.allclose(skipped.seen, full.seen, rtol=0, atol=1e-12), f"suspend={suspend}: skipped {skipped.seen} != full {full.seen}"
 
 
 # ---- the camera background -------------------------------------------------------------------

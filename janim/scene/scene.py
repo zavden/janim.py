@@ -619,12 +619,15 @@ class Scene:
             self._add_animated(animation)
             self._show_companions(animation)
             if self.skipping:
-                animation.finish()
-                # Nothing is interpolated or drawn, but updaters still get every skipped
-                # frame's dt, as in ManimGL: the snapshot restores the roots, not a clock
-                # kept in a closure nor what only a layer holds.
+                # ManimGL's order for a skipped play: the animation jumps to its end, the
+                # updaters get every skipped frame's dt (the snapshot restores the roots, not a
+                # clock kept in a closure nor what only a layer holds), and finish has the last
+                # word on the animated mobject, as in a full render. Nothing is drawn; the
+                # frame_hook still runs once per frame, as on a skipped wait.
+                animation.interpolate(1.0)
                 for _ in range(count):
                     self._advance(1 / self.fps, draw=False)
+                animation.finish()
             else:
                 self.last_alphas = [(index + 0.5) / count for index in range(count)]
                 for index, alpha in enumerate(self.last_alphas, 1):
@@ -931,7 +934,8 @@ def render_from(scene_class, output, label, *, scene_path="", scene_name=None, f
     With a valid snapshot in this process the prefix is skipped: animations
     jump to their end and nothing is drawn, while updaters still get every
     frame's dt (a clock kept in a closure, or a mobject only a layer holds,
-    keeps time); the snapshot then restores the roots. Without one, by
+    keeps time) before each animation finishes, as in ManimGL; the snapshot
+    then restores the roots. Without one, by
     default the scene runs in FULL and re-takes the snapshot, so the next
     call is fast. With
     `simulate_prefix=True` (the CLI: no snapshot outlives a
