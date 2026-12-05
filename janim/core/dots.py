@@ -11,27 +11,18 @@ from janim.constants import GREY_C, YELLOW
 from .algebra import apply_matrix_rows, rotation_matrix
 from .colorspace import color_gradient, color_to_rgba, rgb_to_hex
 from .mobject import Group, Mobject, VMobject
-from .transforms import point3
+from .transforms import point3, point_rows
 
 DEFAULT_TRUE_DOT_RADIUS = 0.05
 DEFAULT_GLOW_DOT_RADIUS = 0.2
 
 
 def _cloud_points(points):
-    """An (n, 3) float32 array. One point may come bare, as (x, y, z); anything else that is
-    not (n, 3) is refused, as `VMobject.set_points` and ManimGL refuse it: an (n, 2) array
-    used to be reshaped into 2n / 3 points that were never there."""
-    points = np.asarray(points, dtype=np.float32)
-    if points.size == 0:
-        return points.reshape(0, 3)
-    if points.shape == (3,):
-        return points.reshape(1, 3)
-    if points.ndim != 2 or points.shape[1] != 3:
-        raise ValueError(
-            f"a DotCloud's points must have shape (n, 3), got {points.shape}; "
-            "give 2-D points a z first: np.column_stack((xy, np.zeros(len(xy))))",
-        )
-    return points
+    """An (n, 3) float32 array, read by the rule every path entry reads by (`point_rows`):
+    rows of (x, y, z), one bare point, a flat list of coordinates, or rows of (x, y, z)
+    pairs such as (n, 6). Rows whose width is not a multiple of 3 are refused: an (n, 2)
+    array used to be reshaped into 2n / 3 points that were never there."""
+    return point_rows(points)
 
 
 class DotCloud(Mobject):
@@ -205,6 +196,23 @@ class DotCloud(Mobject):
 
     def get_fill_opacity(self):
         return float(self.rgba[0, 3] if len(self.rgba) else self.default_fill_rgba[3])
+
+    def match_style(self, other, recurse=True):
+        """A cloud takes the colour and opacity `other` shows and no outline, which it has
+        not: ManimGL's Mobject.match_style, which a GL cloud uses, is
+        `set_color(other.get_color())` and `set_opacity(other.get_opacity())`, the fill's
+        if `other` has one and its outline's if not. So `cloud.match_style(Square())`
+        paints the dots in the square's outline colour, as in GL, instead of handing
+        `set_stroke` the square's width 4, which a cloud refuses."""
+        fill_opacity = other.get_fill_opacity()
+        opacity = fill_opacity if fill_opacity > 0 else other.get_stroke_opacity()
+        self.set_color(other.get_color(), opacity)
+        if recurse and self.submobjects:
+            sources = other.submobjects or [other]
+            count = max(len(self), len(sources))
+            for index in range(count):
+                self.submobjects[index * len(self) // count].match_style(sources[index * len(sources) // count])
+        return self
 
     def get_stroke_color(self):
         """A cloud has no outline: its stroke reads as none (width and opacity 0) in the dots'

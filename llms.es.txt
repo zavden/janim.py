@@ -539,9 +539,11 @@ both = Group(badge, photo)
   `get_color()` is the first point's (on a GROUP, `set_color`/`set_opacity`
   reach its clouds; `set_fill` and the gradients, its vector members only); a
   cloud has no outline, so a `set_stroke` that asks for one (a width > 0 or a
-  colour) raises.
+  colour) raises, and `cloud.match_style(other)` takes the colour and opacity
+  `other` shows (its fill's, or its outline's if it has no fill), as GL's.
   `ShowCreation`/`Uncreate` reveal a cloud by index, as GL does, keeping its
-  count (the hidden points sit at opacity 0). Points are (n, 3): an (n, 2)
+  count (the hidden points sit at opacity 0). Points are read as every path
+  entry reads them: rows of (x, y, z) or a flat list of coordinates; an (n, 2)
   array raises (`np.column_stack((xy, np.zeros(len(xy))))`). An empty cloud
   keeps the colour and radius it was given for the points it gets later.
   Sparse clouds want `glow_factor`; dense overlapping dots saturate — put

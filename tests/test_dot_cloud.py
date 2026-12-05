@@ -193,12 +193,12 @@ def test_a_cloud_answers_that_it_has_no_stroke():
     assert square.get_fill_color() == "#FF0000" and square.get_stroke_width() == 0.0, (square.get_fill_color(), square.get_stroke_width())
 
 
-def test_points_must_be_n_by_3():
-    for bad in (np.zeros((3, 2)), np.zeros((4, 2)), np.zeros(6)):
+def test_points_must_be_rows_of_xyz():
+    for bad in (np.zeros((3, 2)), np.zeros((4, 2)), np.zeros(10)):
         try:
             DotCloud(bad)
         except ValueError as error:
-            assert "(n, 3)" in str(error), str(error)
+            assert "a z first" in str(error), str(error)
         else:
             raise AssertionError(f"DotCloud(array of shape {bad.shape}) must raise, not reshape")
     cloud = _line_cloud(4)
@@ -211,6 +211,53 @@ def test_points_must_be_n_by_3():
     assert len(cloud.points) == 4, "a refused call changes nothing"
     assert len(DotCloud((1.0, 2.0, 0.0)).points) == 1, "one bare point is still one point"
     assert len(DotCloud().points) == 0 and len(DotCloud([]).points) == 0
+
+
+def test_points_are_read_as_every_path_entry_reads_them():
+    """A cloud reads its points by `point_rows`, the rule of every path entry (27cfa43): a
+    flat list of coordinates and rows of (x, y, z) pairs are points, as on ef2c00b and as
+    `set_points_as_corners` takes them; only rows whose width is not a multiple of 3 raise."""
+    from janim import VMobject
+
+    flat = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0]
+    rows = np.array(flat, dtype=np.float32).reshape(3, 3)
+    assert np.array_equal(DotCloud(flat).points, rows), DotCloud(flat).points
+    assert np.array_equal(DotCloud(flat).points, VMobject().set_points_as_corners(flat).points[::2]), "one rule"
+    assert DotCloud(np.zeros(30)).points.shape == (10, 3)
+    pairs = np.arange(12, dtype=np.float32).reshape(2, 6)
+    assert np.array_equal(DotCloud(pairs).points, pairs.reshape(4, 3))
+    cloud = _line_cloud(2, color=RED, radius=0.2)
+    cloud.set_points(flat)
+    assert cloud.points.shape == (3, 3) and np.allclose(cloud.radii, 0.2) and cloud.get_color() == RED
+    assert len(DotCloud([(0, 0, 0)]).append_points(flat).points) == 4
+
+
+def test_match_style_onto_a_cloud_takes_colour_and_opacity():
+    """GL's Mobject.match_style, which a GL cloud uses, is set_color(other.get_color()) and
+    set_opacity(other.get_opacity()): the fill's colour and opacity if `other` has a fill,
+    its outline's if not. Measured on GL 1.7 (08c5586e) onto a white cloud of radius 0.1:
+    Square().set_fill(RED, 0.5) gives #FC6255 at 0.5, Square().set_stroke(GREEN,
+    opacity=0.25) gives GREEN at 0.25, a cloud of RED at 0.3 gives RED at 0.3, and the
+    radii stay. A cloud has no outline, so nothing else comes along, and nothing raises
+    (on acc84d5 the square's width 4 reached set_stroke, which refuses it)."""
+    from janim import GREEN, WHITE, color_to_rgba
+
+    def white():
+        return _line_cloud(3, color=WHITE, radius=0.1)
+
+    for other, color, opacity in (
+        (Square().set_fill(RED, 0.5), RED, 0.5),
+        (Square().set_stroke(GREEN, opacity=0.25), GREEN, 0.25),
+        (_line_cloud(3, color=RED, opacity=0.3), RED, 0.3),
+    ):
+        cloud = white().match_style(other)
+        expected = np.tile(color_to_rgba(color, opacity), (3, 1))
+        assert np.allclose(cloud.rgba, expected, atol=1e-6), (color, cloud.rgba[0])
+        assert np.allclose(cloud.radii, 0.1) and cloud.get_stroke_width() == 0.0
+    # an empty cloud takes the style for the points it gets later
+    empty = DotCloud().match_style(Square().set_fill(RED, 0.5))
+    empty.set_points(np.zeros((2, 3)))
+    assert empty.get_color() == RED and np.allclose(empty.rgba[:, 3], 0.5)
 
 
 def test_empty_cloud_keeps_the_style_it_was_given():
