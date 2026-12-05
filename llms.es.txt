@@ -282,10 +282,13 @@ readout = DecimalNumber(3.14159, num_decimal_places=3, size=0.6)
 - `self.play(*anims, run_time=…, rate_func=…, lag_ratio=…)` writes each dial
   it is given into EVERY animation (GL's `update_rate_info`, with `is not
   None`, so a 0 counts); `AnimationGroup(a, b, run_time=T)` is the form that
-  SHARES T. A `lag_ratio` written into a group (or a `TransformMatchingTex`)
-  re-times its animations as if it had been given to it (GL and CE ignore
-  it), but a `Succession` keeps its turns and its length; a `rate_func`
-  written into a group does nothing (GL's too).
+  SHARES T. A `lag_ratio` written into a group does nothing, as in GL and
+  CE: `AnimationGroup`, `LaggedStart`, `Succession`, `TransformMatchingTex`
+  and the indications built as groups (`Flash`, `Broadcast`) keep the
+  timings they were built with, so give the lag to the group's constructor
+  (`LaggedStart(*anims, lag_ratio=0.5)`). On a plain animation it staggers
+  the submobjects (`play(FadeIn(group), lag_ratio=0.2)`). A `rate_func`
+  written into a group does nothing either (GL's too).
   `self.wait(t, stop_condition=…)`, `self.wait_until(cond,
   max_time=60)`. `play` adds the animation's mobject for you; adding it first
   only makes it visible BEFORE it is created.

@@ -19,13 +19,16 @@ from janim import (
     UP,
     AnimationGroup,
     ApplyMethod,
+    Broadcast,
     Circle,
     Dot,
     FadeIn,
     FadeOut,
+    Flash,
     LaggedStart,
     LaggedStartMap,
     Scene,
+    ShowPassingFlashWithThinningStrokeWidth,
     Square,
     Succession,
     Tex,
@@ -217,29 +220,26 @@ def _lagged_rows(lag_in_play, **group_kwargs):
     return rows
 
 
-def test_play_lag_ratio_rebuilds_the_group_timings():
-    """play(LaggedStart(a, b, lag_ratio=0), lag_ratio=1) plays as
-    LaggedStart(a, b, lag_ratio=1): 2 s, b waits for a. It used to write the
-    attribute and play 1 s with both together (ManimGL 1.7.2 and CE 0.22 do
-    that too, measured 2026-11-30)."""
+def test_play_lag_ratio_leaves_a_group_as_gl():
+    """play(LaggedStart(a, b, lag_ratio=0), lag_ratio=1) plays as LaggedStart(a, b, lag_ratio=0):
+    1 s, both together, as ManimGL 1.7 and ManimCE 0.22 play it. The lag goes to the group's
+    constructor; a play lag_ratio that re-timed the group also re-timed every animation built as a
+    group (Flash, Broadcast...), and 3b1b's videos write it next to other animations, for those."""
     rows = _lagged_rows(1.0)
-    assert rows == _lagged_rows(None, lag_ratio=1.0)
-    assert len(rows) == 20 and all(row[1] == -1.0 for row in rows[:10]) and rows[10][1] > -1.0
-    # An explicit run_time on the group stays; the new timings fit in it.
-    rows = _lagged_rows(1.0, run_time=1.0)
-    assert rows == _lagged_rows(None, lag_ratio=1.0, run_time=1.0) and len(rows) == 10
-    # play's run_time wins over the group's natural length.
+    assert rows == _lagged_rows(None, lag_ratio=0.0)
+    assert len(rows) == 10 and all(row[0] == row[1] for row in rows), rows
+    # play's run_time still stretches the group; its timings stay those it was built with.
     scene = _quiet_scene()
     group = LaggedStart(Wait(1), Wait(1), lag_ratio=0.0)
+    timings = list(group.anims_with_timings)
     scene.play(group, lag_ratio=1.0, run_time=3)
-    assert scene.frames == 30 and group.max_end_time == 2.0
+    assert scene.frames == 30 and group.anims_with_timings == timings and group.max_end_time == 1.0
 
 
 def test_play_lag_ratio_leaves_a_succession_alone():
-    """A Succession's turns follow one another whatever the lag, so a lag_ratio given to play
-    does not re-time it: Succession(Wait 1, FadeIn 1, Wait 1) lasts 3 s with or without
-    play(..., lag_ratio=0), as on ef2c00b and in ManimGL. Re-timed like a group, it was
-    squeezed into 1 s (each turn a third of a second)."""
+    """A Succession's turns follow one another whatever the lag: Succession(Wait 1, FadeIn 1,
+    Wait 1) lasts 3 s with or without play(..., lag_ratio=x), as in ManimGL, while the lag still
+    staggers play's plain animations."""
     for lag in (None, 0.0, 0.5):
         scene = _quiet_scene()
         kwargs = {} if lag is None else {"lag_ratio": lag}
@@ -247,12 +247,43 @@ def test_play_lag_ratio_leaves_a_succession_alone():
         assert scene.frames == 30, (lag, scene.frames)
 
 
-def test_play_lag_ratio_equal_to_the_group_changes_nothing():
-    """Control: the same lag_ratio does not rebuild anything."""
-    group = LaggedStart(Wait(1), Wait(1), lag_ratio=0.25)
-    timings = list(group.anims_with_timings)
-    group.update_rate_info(lag_ratio=0.25)
-    assert group.anims_with_timings == timings and group.run_time == 1.25
+def test_play_lag_ratio_leaves_indications_built_as_groups_alone():
+    """Flash (its lines), Broadcast (its rings) and ShowPassingFlashWithThinningStrokeWidth (its
+    flashes) are groups inside. Under play(..., lag_ratio=0.5) next to another animation they keep
+    their timings and their run_time: when play re-timed groups, Flash's lines staggered, Broadcast
+    was re-timed and the thinning flash went from 1 s to 2 s."""
+    for name, make in (
+        ("Flash", lambda: Flash(ORIGIN)),
+        ("Broadcast", lambda: Broadcast(Dot(), n=3)),
+        ("ShowPassingFlashWithThinningStrokeWidth", lambda: ShowPassingFlashWithThinningStrokeWidth(Circle(), n_segments=4)),
+    ):
+        built = make()
+        timings, run_time = [(start, end) for _, start, end in built.anims_with_timings], built.get_run_time()
+        scene = _quiet_scene()
+        played = make()
+        scene.play(played, FadeIn(Square()), lag_ratio=0.5)
+        assert [(start, end) for _, start, end in played.anims_with_timings] == timings, f"{name}: re-timed"
+        assert played.get_run_time() == run_time, f"{name}: run_time {run_time} -> {played.get_run_time()}"
+        assert scene.frames == max(10, round(10 * run_time)), (name, scene.frames)
+
+
+def test_play_lag_ratio_still_staggers_a_plain_animation():
+    """Control, as ManimGL: on an animation that is not a group, play's lag_ratio is the stagger
+    of its submobjects. FadeIn of three squares with play(..., lag_ratio=1): each square starts
+    when the one before has finished; without it the three fade in together."""
+    def first_frames(**play_kwargs):
+        scene = _quiet_scene()
+        squares = VGroup(*(Square(side_length=0.3).set_fill("#FFFFFF", 1).shift(k * RIGHT) for k in range(3)))
+        rows = []
+        scene.frame_hook = lambda s: rows.append([float(square.fill_rgba[:, 3].max()) for square in squares])
+        scene.play(FadeIn(squares, rate_func=linear), run_time=3, **play_kwargs)
+        return rows, [next(index for index, row in enumerate(rows) if row[k] > 0) for k in range(3)]
+
+    rows, firsts = first_frames(lag_ratio=1.0)
+    assert firsts[0] < firsts[1] < firsts[2], firsts
+    assert rows[firsts[1]][0] == 1.0 and rows[firsts[2]][1] == 1.0, (firsts, rows)
+    rows, firsts = first_frames()
+    assert firsts[0] == firsts[1] == firsts[2], firsts
 
 
 # ── matching transforms copy in begin (E6) ────────────────────────────────────
@@ -298,16 +329,17 @@ def test_transform_matching_inside_a_succession_sees_the_previous_turn():
     assert scene.mobjects.count(target) == 1
 
 
-def test_transform_matching_takes_play_lag_ratio_to_its_parts():
-    """Two matched shapes and one that fades: three animations of 1 s, which
-    play(..., lag_ratio=0.5) staggers over 2 s, as TransformMatchingShapes(
-    ..., lag_ratio=0.5) does (it used to be written and ignored)."""
+def test_transform_matching_keeps_its_timings_under_play_lag_ratio():
+    """Two matched shapes and one that fades: three animations of 1 s. A lag_ratio written by play
+    leaves them together in 1 s, as ManimGL's TransformMatchingParts (a group) and as on ef2c00b,
+    also once begin has rebuilt the copies; TransformMatchingShapes(..., lag_ratio=0.5) staggers
+    them over 2 s."""
     morph = TransformMatchingShapes(*_parts())
     assert morph.run_time == 1.0 and len(morph.group.animations) == 3
     morph.update_rate_info(lag_ratio=0.5)
-    assert morph.group.lag_ratio == 0.5 and morph.run_time == 2.0
+    assert morph.group.lag_ratio == 0.0 and morph.run_time == 1.0
     morph.begin()
-    assert morph.group.lag_ratio == 0.5 and morph.group.max_end_time == 2.0
+    assert morph.group.lag_ratio == 0.0 and morph.group.max_end_time == 1.0
     morph.finish()
     assert TransformMatchingShapes(*_parts(), lag_ratio=0.5).run_time == 2.0
 

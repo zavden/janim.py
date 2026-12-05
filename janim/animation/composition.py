@@ -11,14 +11,19 @@ class AnimationGroup(Animation):
     Like ManimGL's composition overrides, this lifecycle does not use the
     base animation's updater suspension. Its `time_span` places the whole
     group in the play's clock, as ManimGL's does; its `rate_func` is not
-    applied (ManimGL's is not either): each child keeps its own. A
-    `lag_ratio` written after construction (`play(group, lag_ratio=x)`)
-    rebuilds the timings as if it had been given here.
+    applied (ManimGL's is not either): each child keeps its own. The timings
+    are laid out here, once: a `lag_ratio` that `play` writes later is kept
+    as an attribute and re-times nothing, as in ManimGL and ManimCE.
     """
     def __init__(self, *animations, lag_ratio=0.0, run_time=-1.0, **kwargs):
         self.animations = [prepare_animation(anim) for anim in animations]
-        self._build_timings(lag_ratio)
-        self._natural_run_time = run_time < 0
+        self.anims_with_timings = []
+        time = 0.0
+        for anim in self.animations:
+            end = time + anim.get_run_time()
+            self.anims_with_timings.append((anim, time, end))
+            time = time + float(lag_ratio) * (end - time)
+        self.max_end_time = max((end for _, _, end in self.anims_with_timings), default=0.0)
         mobs = [anim.mobject for anim in self.animations]
         group = VGroup(*mobs) if all(isinstance(mob, VMobject) for mob in mobs) else Group(*mobs)
         super().__init__(
@@ -27,28 +32,6 @@ class AnimationGroup(Animation):
             run_time=self.max_end_time if run_time < 0 else run_time,
             **kwargs,
         )
-
-    def _build_timings(self, lag_ratio):
-        self.anims_with_timings = []
-        time = 0.0
-        for anim in self.animations:
-            end = time + anim.get_run_time()
-            self.anims_with_timings.append((anim, time, end))
-            time = time + float(lag_ratio) * (end - time)
-        self.max_end_time = max((end for _, _, end in self.anims_with_timings), default=0.0)
-
-    def update_rate_info(self, run_time=None, rate_func=None, lag_ratio=None):
-        if lag_ratio is not None and float(lag_ratio) != self.lag_ratio:
-            self._build_timings(lag_ratio)
-            if self._natural_run_time:
-                self.run_time = self.max_end_time
-        if run_time is not None:
-            self._natural_run_time = False
-        return super().update_rate_info(run_time, rate_func, lag_ratio)
-
-    def set_run_time(self, value):
-        self._natural_run_time = False
-        return super().set_run_time(value)
 
     def begin(self):
         for anim in self.animations:
@@ -109,11 +92,6 @@ class Succession(AnimationGroup):
         super().__init__(*animations, **{"lag_ratio": 1.0, **kwargs})
         self.active = None
         self.stage = None
-
-    def update_rate_info(self, run_time=None, rate_func=None, lag_ratio=None):
-        # The turns follow one another whatever the lag: a lag_ratio handed to play is the
-        # lag of play's other animations and does not re-time this one (nor does GL's).
-        return super().update_rate_info(run_time, rate_func, None)
 
     def begin(self):
         if not self.animations:

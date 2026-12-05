@@ -230,16 +230,6 @@ class TransformMatchingTex(Animation):
             animations.append(FadeTransform(self.to_remove.copy(), self.to_add, rate_func=rate_func))
         return AnimationGroup(*animations, **self._group_kwargs)
 
-    def update_rate_info(self, run_time=None, rate_func=None, lag_ratio=None):
-        if lag_ratio is not None and float(lag_ratio) != self.group.lag_ratio:
-            # As a group's: the matched parts lag as if lag_ratio had been given here.
-            natural = self.run_time == self.group.run_time and "run_time" not in self._group_kwargs
-            self._group_kwargs["lag_ratio"] = float(lag_ratio)
-            self.group.update_rate_info(lag_ratio=lag_ratio)
-            if natural:
-                self.run_time = self.group.run_time
-        return super().update_rate_info(run_time, rate_func, lag_ratio)
-
     def begin(self):
         if self._copy_in_begin:
             # The parts are copied as they are NOW; the mobject the scene
