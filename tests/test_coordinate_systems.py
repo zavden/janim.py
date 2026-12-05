@@ -1,8 +1,11 @@
 """Axes, NumberPlane and the fields drawn over them.
 
 Run it directly (`python tests/test_coordinate_systems.py`) or with pytest.
-Nothing here opens the GPU. The expected numbers were measured on ManimGL
-1.7.2 itself (the fork at b73d53ff, 2026-11-30) where the docstring says so.
+Nothing here opens the GPU. Where a docstring says "GL 1.7.2", the expected
+numbers were measured on 2026-11-30 on the owner's ManimGL fork, manimgl_3b1b
+(github.com/zavden/manimgl_3b1b: upstream ManimGL fafa083 plus fixes), at its
+commit b73d53ff. The ComplexPlane label corners were also measured on ManimGL
+1.7 itself (08c5586e, the tree Janim ports).
 """
 import sys
 

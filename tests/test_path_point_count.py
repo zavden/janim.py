@@ -59,7 +59,7 @@ def test_odd_and_empty_counts_are_accepted():
 def test_rows_of_two_are_refused_not_reshaped():
     """Rows that are not (x, y, z) are refused by the entries that used to reshape them in
     silence: three 2-D corners (0, 0), (1, 0), (1, 1) became two points (0, 0, 1), (0, 1, 1),
-    a line nobody drew, as a DotCloud's (n, 2) array did (f09). A flat list of coordinates,
+    a line nobody drew, as a DotCloud's (n, 2) array did until e9bb08a. A flat list of coordinates,
     one bare point and rows of whole points still go."""
     xy = np.array([(0, 0), (1, 0), (1, 1)], dtype=np.float32)
     mesh = Sphere(resolution=(3, 2))

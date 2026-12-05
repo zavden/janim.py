@@ -9,7 +9,9 @@ animations are driven as Scene.play drives them (begin, interpolate, finish).
    oracle is a number built fresh with the same arguments at the new value.
 2. `ChangingDecimal`, `ChangeDecimalToValue` and `CountInFrom` honour their
    `rate_func` (given to them or to `play`) and apply `time_span` once.
-   Measured on the ManimGL fork itself (2026-11-30, ~/Manim/learning/manimgl):
+   Measured on the owner's ManimGL fork, manimgl_3b1b (github.com/zavden/manimgl_3b1b:
+   upstream ManimGL fafa083 plus fixes), on 2026-11-30 (ManimGL 1.7 itself,
+   08c5586e, ignores the rate function the same way, 2026-12-05):
    `ChangeDecimalToValue(DecimalNumber(0), 10)` at alphas 0.1, 0.25, 0.5,
    0.75, 0.9 reads 1, 2.5, 5, 7.5, 9 WHATEVER the rate function (GL never
    calls it), and with `time_span=(0.5, 1)` in 1 s it reads 0, 0, 0, 5, 8.

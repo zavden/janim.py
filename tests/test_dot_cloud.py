@@ -9,7 +9,8 @@ first frame (only paths were cut), an (n, 2) array was reshaped into 2n / 3 poin
 were never there, and an empty cloud filled later forgot the colour and radius it was
 given (grey 0.05 dots).
 
-What the reference does, measured on the ManimGL fork (1.7.2 + fixes, 2026-11-30):
+What the reference does, measured on 2026-11-30 on the owner's ManimGL fork, manimgl_3b1b
+(github.com/zavden/manimgl_3b1b: upstream ManimGL fafa083 plus fixes):
 `pointwise_become_partial(start, 0, 0.5)` on 10 points keeps 5 (by index);
 `set_color_by_gradient(RED, YELLOW)` on 3 points gives #FC6255, a mix, #FFFF00 by index;
 `get_color()` is the first point's; a (3, 2) array raises ValueError; `DotCloud(color=RED,
