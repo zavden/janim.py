@@ -152,14 +152,20 @@ class NumberLine(CoordinateObject):
             # the digits, not the minus sign, sit under the tick
             number.shift(np.float32(number[0].get_width() / 2) * LEFT)
         if abs(x) == unit and unit_tex:
-            # "1i" reads "i" and "-1i" reads "-i"
-            center = number.get_center()
+            # "1i" reads "i" and "-1i" reads "-i". GL then writes
+            # num_mob.move_to(center) with center = num_mob.get_center()
+            # taken before the remove, but that center is a view of the
+            # bounding box (np.shares_memory is True): the remove refreshes
+            # the box, the view follows it, and move_to moves nothing. So in
+            # GL "i" and "-i" keep the right edge "1i" and "-1i" were placed
+            # with, the corner every other label has (on a ComplexPlane,
+            # 0.1 left of and below the point), and so they do here: no
+            # recentring.
             if x > 0:
                 number.remove(number[0])
             else:
                 number.remove(number[1])
                 number[0].next_to(number[1], LEFT, buff=number[0].get_width() / 4)
-            number.move_to(center)
         return number
 
     def add_numbers(self, x_values=None, excluding=None, font_size=24, **kwargs):

@@ -253,7 +253,14 @@ def test_coordinate_labels_sit_where_gl_puts_them():
 
 def test_complex_plane_labels_are_complex_numbers():
     """GL 1.7.2, ComplexPlane((-2, 2, 1), (-2, 2, 1)): the default numbers are
-    [-1, 0, 1, 2, -1j, 1j, 2j], the labels are added to the plane, and "1i" reads "i"."""
+    [-1, 0, 1, 2, -1j, 1j, 2j], the labels are added to the plane, and "1i" reads "i".
+
+    Every label, "i" and "-i" included, has its upper-right corner 0.1 left of
+    and below its point: measured on GL 1.7 (08c5586e), "i" ends at right edge
+    -0.100 and top +0.900, "-i" at right edge -0.100 and top -1.100. GL's
+    move_to(center) after removing the "1" moves nothing, because its center
+    is a view of the bounding box that follows the remove.
+    """
     from janim import ComplexPlane, NumberPlane
 
     plane = ComplexPlane((-2.0, 2.0, 1.0), (-2.0, 2.0, 1.0))
@@ -265,13 +272,10 @@ def test_complex_plane_labels_are_complex_numbers():
     assert labels in plane.submobjects and len(labels) == 7
     glyphs = [len(label.submobjects) for label in labels]
     assert glyphs == [2, 1, 1, 1, 2, 1, 2], glyphs          # "-1" "0" "1" "2" "-i" "i" "2i"
-    for label, z, shrunk in zip(labels, plane.get_default_coordinate_values(), (0, 0, 0, 0, 1, 1, 0)):
+    for label, z in zip(labels, plane.get_default_coordinate_values()):
         point = plane.n2p(z)
         corner = label.get_corner((1, 1, 0))
-        if shrunk:      # "-1i" and "1i" lose their 1 about their centre: inside GL's corner
-            assert corner[0] < point[0] - 0.1 and corner[1] <= point[1] - 0.1 + 1e-5, (z, corner)
-        else:
-            assert np.allclose(corner[:2], point[:2] - 0.1, atol=1e-5), (z, corner)
+        assert np.allclose(corner[:2], point[:2] - 0.1, atol=1e-5), (z, corner)
 
 
 def main():
